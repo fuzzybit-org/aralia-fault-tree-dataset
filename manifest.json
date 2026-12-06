@@ -1,0 +1,6216 @@
+{
+  "schema_version": 1,
+  "dataset": "aralia-fault-tree-dataset",
+  "dataset_version": "1",
+  "description": "43 fault trees from the Aralia set, as OpenPSA MEF XML and as nombrilo circuits, with the structure of each model, the exact probability of its top event, and its number of minimal cut sets.",
+  "versioning": "Dataset version 1. The model files never change: a changed model file, reference value or schema is a new dataset version. tools/describe.py --check verifies that the computed fields, SHA256SUMS and the README table match the files.",
+  "formats": {
+    "openpsa.xml": {
+      "description": "OpenPSA Model Exchange Format: one fault tree per file. Gate formulas are and, or, atleast, not, xor and single references; basic events have float probabilities; the first define-gate (r1) is the top event.",
+      "specification": "https://github.com/openpra-org/mef-schema/tree/e07600ab9738d0902ffd7dc12784c540ff416e7e"
+    },
+    "nombrilo.circuit": {
+      "description": "The same Boolean function as a circuit of AND, OR, XOR and at-least-k gates in a safetensors container.",
+      "version": "1",
+      "specification": "nombrilo.circuit/README.md"
+    }
+  },
+  "methods": {
+    "reference-bdd": {
+      "description": "Reduced ordered BDD without complement edges of the top gate. Variables are ordered by first use in a depth-first walk from the top gate; xor is expanded pairwise into and/or, not, nand and nor become complemented edges. The probability is evaluated exactly, in integer arithmetic, from the decimal probabilities as written in the XML, and rounded to 40 significant digits.",
+      "tool": "benchmarks/reference/bdd.py (circuit_bdd) of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, with a reader of OpenPSA XML into its circuit",
+      "command": "circuit_bdd(circuit, budget=10**10), then one exact pass over the node table",
+      "arithmetic": "exact rational (integers over a power of 10)",
+      "limits": {
+        "timeout_s": 90,
+        "parallel": 24,
+        "memory_gib": 16,
+        "output_gib": 16
+      },
+      "date": "2026-12-06"
+    },
+    "scram-bdd": {
+      "description": "SCRAM's BDD analysis: the probability is a Shannon expansion over the BDD that the cut sets are also extracted from, with complement edges and modules. The report writes the probability before the cut set list, so a run cut short while listing cut sets still has it; its status is then timeout and its value is kept.",
+      "tool": "scram-cli of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, with one change: the report prints numbers with %.17g instead of %g (src/xml_stream.h), so a binary64 value prints exactly",
+      "command": "scram-cli --bdd --probability --no-indent -o REPORT MODEL.xml",
+      "arithmetic": "IEEE-754 binary64",
+      "limits": {
+        "timeout_s": 90,
+        "parallel": 24,
+        "memory_gib": 16,
+        "output_gib": 16
+      },
+      "date": "2026-12-06",
+      "notes": "scram-cli crashes on das9701 when the -o path is 24 to 33 characters long, whatever the other options (fuzzybits#323); das9701's crash runs are that bug, not a property of the model."
+    },
+    "scram-bdd-limit-order-0": {
+      "description": "scram-bdd with --limit-order 0, so that no cut sets are built or listed and the run is the BDD and its probability. Mathematically the same quantity as scram-bdd; on the models where both finish, 31 values are identical and 7 differ in the last one or two digits (at most 4e-16 relative), from the order of floating-point operations.",
+      "tool": "scram-cli of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, as for scram-bdd",
+      "command": "scram-cli --bdd --probability --limit-order 0 --no-indent -o REPORT MODEL.xml",
+      "arithmetic": "IEEE-754 binary64",
+      "limits": {
+        "timeout_s": 90,
+        "parallel": 24,
+        "memory_gib": 16,
+        "output_gib": 16
+      },
+      "date": "2026-12-06",
+      "notes": "scram-cli crashes on das9701 when the -o path is 24 to 33 characters long, whatever the other options (fuzzybits#323); das9701's crash runs are that bug, not a property of the model."
+    },
+    "scram-bdd-cut-sets": {
+      "description": "SCRAM's BDD analysis without truncation: --limit-order is the model's number of basic events, and the BDD algorithm applies no probability cut-off. Cut sets are read from the BDD and minimized. For a model with not or xor, negated basic events are removed from each set (SCRAM's minimal cut sets, not prime implicants).",
+      "tool": "scram-cli of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, as for scram-bdd",
+      "command": "scram-cli --bdd --limit-order N_BASIC_EVENTS --no-indent -o REPORT MODEL.xml",
+      "arithmetic": "integer counts",
+      "limits": {
+        "timeout_s": 90,
+        "parallel": 24,
+        "memory_gib": 16,
+        "output_gib": 16
+      },
+      "date": "2026-12-06",
+      "notes": "scram-cli crashes on das9701 when the -o path is 24 to 33 characters long, whatever the other options (fuzzybits#323); das9701's crash runs are that bug, not a property of the model."
+    },
+    "scram-bdd-cut-sets-60min": {
+      "description": "scram-bdd-cut-sets again, with the limits below, on the models it had no value for.",
+      "tool": "scram-cli of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, as for scram-bdd",
+      "command": "scram-cli --bdd --limit-order N_BASIC_EVENTS --no-indent -o REPORT MODEL.xml",
+      "arithmetic": "integer counts",
+      "limits": {
+        "timeout_s": 3600,
+        "parallel": 6,
+        "memory_gib": 100,
+        "output_gib": 16
+      },
+      "date": "2026-12-06",
+      "notes": "das9701's run used a second build of the same revision without the report-format change, which does not affect counts, and a 50-character report path, outside the range that crashes (fuzzybits#323)."
+    },
+    "scram-bdd-60min": {
+      "description": "scram-bdd again, with the limits below, on the models it had no value for.",
+      "tool": "scram-cli of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, with one change: the report prints numbers with %.17g instead of %g (src/xml_stream.h), so a binary64 value prints exactly",
+      "command": "scram-cli --bdd --probability --no-indent -o REPORT MODEL.xml",
+      "arithmetic": "IEEE-754 binary64",
+      "limits": {
+        "timeout_s": 3600,
+        "parallel": 6,
+        "memory_gib": 100,
+        "output_gib": 16
+      },
+      "date": "2026-12-06",
+      "notes": "Run with SCRAM's default --limit-order 20, so its report also counts the cut sets of order 20 or less. That count is recorded under minimal_cut_sets.runs as evidence, not as the number of minimal cut sets."
+    },
+    "reference-bdd-60min": {
+      "description": "reference-bdd again, with the limits below, on the models it had no value for.",
+      "tool": "benchmarks/reference/bdd.py (circuit_bdd) of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, with a reader of OpenPSA XML into its circuit",
+      "command": "circuit_bdd(circuit, budget=10**10), then one exact pass over the node table",
+      "arithmetic": "exact rational (integers over a power of 10)",
+      "limits": {
+        "timeout_s": 3600,
+        "parallel": 6,
+        "memory_gib": 100,
+        "output_gib": 16
+      },
+      "date": "2026-12-06"
+    }
+  },
+  "models": [
+    {
+      "id": "baobab1",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/baobab1.xml",
+          "sha256": "0406a7346af9b5f16933fc8333ea89f6f0da2b2bc9c1f8cc023e2a15f17fc7d8",
+          "bytes": 13870
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/baobab1.safetensors",
+          "sha256": "a3a9dc05c1d04c65557a9e085a3fd1d460cb258b74f87aa459d4ce106633597f",
+          "bytes": 3668
+        }
+      },
+      "top": {
+        "fault_tree": "baobab1",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 61,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 84,
+        "gates_by_type": {
+          "and": 16,
+          "or": 59,
+          "atleast": 9,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 84,
+        "atleast_k_of_n": {
+          "2/4": 1,
+          "3/4": 8
+        },
+        "edges": 219,
+        "edges_to_gates": 146,
+        "edges_to_basic_events": 73,
+        "max_fan_in": 5,
+        "depth": 10,
+        "shared_gates": 19,
+        "shared_basic_events": 6,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 61,
+        "gates": 84,
+        "basic_events_named_as_inputs": 61,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.0170807783837209192042346098568599404462e-4",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.0170807783837209192042346098568599404462e-4",
+              "seconds": 0.4,
+              "max_rss_mib": 20.1,
+              "bdd_nodes": 17651
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.00010170807783837212",
+              "seconds": 1.119,
+              "max_rss_mib": 35.9
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.00010170807783837211",
+              "seconds": 0.293,
+              "max_rss_mib": 14.7
+            }
+          },
+          "methods_agree_to": 2.7608010234581923e-16,
+          "previous": [
+            {
+              "value": "1.01708E-04",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 7.653116030333022e-07
+            },
+            {
+              "value": "0.000101708",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 7.653116030333022e-07
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 46188,
+          "value": "46188",
+          "order_distribution": [
+            0,
+            1,
+            1,
+            70,
+            400,
+            2212,
+            14748,
+            8460,
+            10624,
+            6600,
+            3072
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "46188",
+              "seconds": 1.543,
+              "max_rss_mib": 35.3
+            }
+          },
+          "previous": [
+            {
+              "value": "46,188",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "baobab2",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/baobab2.xml",
+          "sha256": "46cfbd3fbe913fcced6a22b190a7c8f83f957bb1e72d347085fcc2327bb1aba6",
+          "bytes": 6619
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/baobab2.safetensors",
+          "sha256": "b6c89c8e0d5214383dfeeb8cba48c0c59e364ad58f42f48f081b68ef43b857ba",
+          "bytes": 1968
+        }
+      },
+      "top": {
+        "fault_tree": "baobab2",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 32,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 40,
+        "gates_by_type": {
+          "and": 5,
+          "or": 29,
+          "atleast": 6,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 40,
+        "atleast_k_of_n": {
+          "2/3": 5,
+          "3/5": 1
+        },
+        "edges": 88,
+        "edges_to_gates": 50,
+        "edges_to_basic_events": 38,
+        "max_fan_in": 5,
+        "depth": 9,
+        "shared_gates": 5,
+        "shared_basic_events": 3,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 32,
+        "gates": 40,
+        "basic_events_named_as_inputs": 32,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "7.1301825979033114936056693061814196916936e-4",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "7.1301825979033114936056693061814196916936e-4",
+              "seconds": 0.398,
+              "max_rss_mib": 15.9,
+              "bdd_nodes": 7794
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.00071301825979033133",
+              "seconds": 0.251,
+              "max_rss_mib": 13.6
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.00071301825979033133",
+              "seconds": 0.174,
+              "max_rss_mib": 13.9
+            }
+          },
+          "methods_agree_to": 2.5334475041705156e-16,
+          "previous": [
+            {
+              "value": "7.13018E-04",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 3.643529847689371e-07
+            },
+            {
+              "value": "0.000713018",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 3.643529847689371e-07
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 4805,
+          "value": "4805",
+          "order_distribution": [
+            0,
+            6,
+            121,
+            268,
+            630,
+            3780
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "4805",
+              "seconds": 0.395,
+              "max_rss_mib": 18.3
+            }
+          },
+          "previous": [
+            {
+              "value": "4,805",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "baobab3",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/baobab3.xml",
+          "sha256": "59cfeaa0661af5df9f0117131bb5a3c6651945d621b96869f0fbdad371235df7",
+          "bytes": 17674
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/baobab3.safetensors",
+          "sha256": "6be5bd84c6d3e638e974c58a75309dd8673e39a5e1b69a5ff3d256f25f71f8b9",
+          "bytes": 4563
+        }
+      },
+      "top": {
+        "fault_tree": "baobab3",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 80,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 107,
+        "gates_by_type": {
+          "and": 46,
+          "or": 61,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 107,
+        "atleast_k_of_n": {},
+        "edges": 273,
+        "edges_to_gates": 165,
+        "edges_to_basic_events": 108,
+        "max_fan_in": 5,
+        "depth": 17,
+        "shared_gates": 25,
+        "shared_basic_events": 22,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 80,
+        "gates": 107,
+        "basic_events_named_as_inputs": 80,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.2411701378016908607780766131977782450862e-3",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.2411701378016908607780766131977782450862e-3",
+              "seconds": 0.57,
+              "max_rss_mib": 33.2,
+              "bdd_nodes": 51818
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.0022411701378016904",
+              "seconds": 0.484,
+              "max_rss_mib": 18.9
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.0022411701378016909",
+              "seconds": 0.307,
+              "max_rss_mib": 14.9
+            }
+          },
+          "methods_agree_to": 2.0559709807001256e-16,
+          "previous": [
+            {
+              "value": "2.24117E-03",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 6.148649249625662e-08
+            },
+            {
+              "value": "0.00224117",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 6.148649249625662e-08
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 24386,
+          "value": "24386",
+          "order_distribution": [
+            0,
+            22,
+            102,
+            264,
+            1139,
+            3452,
+            4759,
+            6976,
+            4601,
+            2588,
+            483
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "24386",
+              "seconds": 0.534,
+              "max_rss_mib": 18.9
+            }
+          },
+          "previous": [
+            {
+              "value": "24,386",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cea9601",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/cea9601.xml",
+          "sha256": "b1cc616f6f066b9093cc3e5e8d1a712d0cfc0761f80a959c9edd93b0cdd6b4cb",
+          "bytes": 49366
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/cea9601.safetensors",
+          "sha256": "50a9ce93d83f97ddfada2742db28240749467bd89e7ed45ba88512c7bb58730f",
+          "bytes": 10516
+        }
+      },
+      "top": {
+        "fault_tree": "cea9601",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 186,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 201,
+        "gates_by_type": {
+          "and": 69,
+          "or": 94,
+          "atleast": 8,
+          "xor": 0,
+          "not": 30,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 201,
+        "atleast_k_of_n": {
+          "3/4": 8
+        },
+        "edges": 1025,
+        "edges_to_gates": 376,
+        "edges_to_basic_events": 649,
+        "max_fan_in": 19,
+        "depth": 10,
+        "shared_gates": 24,
+        "shared_basic_events": 112,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": false,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 186,
+        "gates": 170,
+        "basic_events_named_as_inputs": 186,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.4840854304999093406310549630279849831570e-3",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.4840854304999093406310549630279849831570e-3",
+              "seconds": 26.07,
+              "max_rss_mib": 1768.2,
+              "bdd_nodes": 4330390
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "seconds": 90.548,
+              "max_rss_mib": 2498.1
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.0014840854304999085",
+              "seconds": 10.363,
+              "max_rss_mib": 276.7
+            }
+          },
+          "methods_agree_to": 5.664303669363995e-16,
+          "previous": [
+            {
+              "value": "1.48409E-03",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 3.0790007076076125e-06
+            },
+            {
+              "value": "0.00148409",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 3.0790007076076125e-06
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 130281976,
+          "value": "130281976",
+          "order_distribution": [
+            0,
+            0,
+            1144,
+            53292,
+            1561440,
+            7707696,
+            33569828,
+            25123808,
+            62264384,
+            384
+          ],
+          "kind": "minimal-cut-sets-without-negations",
+          "method": "scram-bdd-cut-sets-60min",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "seconds": 90.38,
+              "max_rss_mib": 1739.1
+            },
+            "scram-bdd-cut-sets-60min": {
+              "status": "output-limit",
+              "value": "130281976",
+              "seconds": 278.254,
+              "max_rss_mib": 1741.0
+            }
+          },
+          "previous": [
+            {
+              "value": "130,281,976",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "chinese",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/chinese.xml",
+          "sha256": "01b4e1df4debac7f467c31556bad39d91acef82fa8015fa2e1359c2fef24c338",
+          "bytes": 6044
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/chinese.safetensors",
+          "sha256": "d602f1fca328f76317b46dbf90a895fe4af143f30e7d13710d5abb92fc728c18",
+          "bytes": 1560
+        }
+      },
+      "top": {
+        "fault_tree": "chinese",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 25,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 36,
+        "gates_by_type": {
+          "and": 13,
+          "or": 23,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 36,
+        "atleast_k_of_n": {},
+        "edges": 94,
+        "edges_to_gates": 35,
+        "edges_to_basic_events": 59,
+        "max_fan_in": 5,
+        "depth": 9,
+        "shared_gates": 0,
+        "shared_basic_events": 24,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 25,
+        "gates": 22,
+        "basic_events_named_as_inputs": 25,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.1705818107586690020744220234314065621295e-3",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.1705818107586690020744220234314065621295e-3",
+              "seconds": 0.33,
+              "max_rss_mib": 13.6,
+              "bdd_nodes": 245
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.0011705818107586689",
+              "seconds": 0.256,
+              "max_rss_mib": 13.1
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.0011705818107586689",
+              "seconds": 0.26,
+              "max_rss_mib": 13.1
+            }
+          },
+          "methods_agree_to": 8.719973357289369e-17,
+          "previous": [
+            {
+              "value": "1.17058E-03",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.5468877547554738e-06
+            },
+            {
+              "value": "0.00117058",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.5468877547554738e-06
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 392,
+          "value": "392",
+          "order_distribution": [
+            0,
+            12,
+            0,
+            24,
+            188,
+            168
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "392",
+              "seconds": 0.321,
+              "max_rss_mib": 18.1
+            }
+          },
+          "previous": [
+            {
+              "value": "392",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9201",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9201.xml",
+          "sha256": "fa2dd56511f3e0389054c101d5f74cd622a125431caa07527a871fd1bf34b5b4",
+          "bytes": 19294
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9201.safetensors",
+          "sha256": "b3fa17d1c8f63235e12353454a9baab7381a932ede1b8b16dab58f0d092b7937",
+          "bytes": 4695
+        }
+      },
+      "top": {
+        "fault_tree": "das9201",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 122,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 82,
+        "gates_by_type": {
+          "and": 19,
+          "or": 63,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 82,
+        "atleast_k_of_n": {},
+        "edges": 246,
+        "edges_to_gates": 103,
+        "edges_to_basic_events": 143,
+        "max_fan_in": 6,
+        "depth": 10,
+        "shared_gates": 19,
+        "shared_basic_events": 11,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 122,
+        "gates": 80,
+        "basic_events_named_as_inputs": 122,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.3423667727275394111959202880090877296395e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.3423667727275394111959202880090877296395e-2",
+              "seconds": 0.269,
+              "max_rss_mib": 14.4,
+              "bdd_nodes": 2471
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.013423667727275395",
+              "seconds": 0.273,
+              "max_rss_mib": 14.4
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.013423667727275395",
+              "seconds": 0.173,
+              "max_rss_mib": 13.9
+            }
+          },
+          "methods_agree_to": 6.615485537648622e-17,
+          "previous": [
+            {
+              "value": "1.34237E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.404165930024733e-06
+            },
+            {
+              "value": "0.01342366773",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 2.029703016638815e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 14217,
+          "value": "14217",
+          "order_distribution": [
+            0,
+            82,
+            9740,
+            2881,
+            1246,
+            254,
+            14
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "14217",
+              "seconds": 0.339,
+              "max_rss_mib": 18.0
+            }
+          },
+          "previous": [
+            {
+              "value": "14,217",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9202",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9202.xml",
+          "sha256": "e0e460c72f744d7a655c148262decd556d9e48f473628326bfc8e5b8d7f280d6",
+          "bytes": 7934
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9202.safetensors",
+          "sha256": "cfab2c6ea68bac44e8216114d18a887cc8f891c51167b93f8a75af0370cf86aa",
+          "bytes": 2228
+        }
+      },
+      "top": {
+        "fault_tree": "das9202",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 49,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 36,
+        "gates_by_type": {
+          "and": 10,
+          "or": 26,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 36,
+        "atleast_k_of_n": {},
+        "edges": 101,
+        "edges_to_gates": 51,
+        "edges_to_basic_events": 50,
+        "max_fan_in": 4,
+        "depth": 6,
+        "shared_gates": 10,
+        "shared_basic_events": 1,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 49,
+        "gates": 36,
+        "basic_events_named_as_inputs": 49,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.0115381257405313032760610526092200734669e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.0115381257405313032760610526092200734669e-2",
+              "seconds": 0.331,
+              "max_rss_mib": 13.7,
+              "bdd_nodes": 348
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.010115381257405314",
+              "seconds": 0.562,
+              "max_rss_mib": 13.9
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.010115381257405314",
+              "seconds": 0.203,
+              "max_rss_mib": 13.2
+            }
+          },
+          "methods_agree_to": 9.562065579740822e-17,
+          "previous": [
+            {
+              "value": "1.01154E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.8528806982184758e-06
+            },
+            {
+              "value": "0.01011538126",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 2.565090629025831e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 27778,
+          "value": "27778",
+          "order_distribution": [
+            1,
+            1,
+            16,
+            112,
+            448,
+            1536,
+            3648,
+            5632,
+            7168,
+            5120,
+            4096
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "27778",
+              "seconds": 0.499,
+              "max_rss_mib": 18.3
+            }
+          },
+          "previous": [
+            {
+              "value": "27,778",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9203",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9203.xml",
+          "sha256": "76dc571db7cae22c7938fdd91acc760abe907ff105ef9bc453c02806d97232c0",
+          "bytes": 7495
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9203.safetensors",
+          "sha256": "82a3f020cbf990291c93ac367e39beb47529f1ec10651572ec2eb5627a4f86e3",
+          "bytes": 2104
+        }
+      },
+      "top": {
+        "fault_tree": "das9203",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 51,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 30,
+        "gates_by_type": {
+          "and": 1,
+          "or": 29,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 30,
+        "atleast_k_of_n": {},
+        "edges": 86,
+        "edges_to_gates": 34,
+        "edges_to_basic_events": 52,
+        "max_fan_in": 5,
+        "depth": 4,
+        "shared_gates": 4,
+        "shared_basic_events": 1,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 51,
+        "gates": 30,
+        "basic_events_named_as_inputs": 51,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.3487971957165001154189555588872414496750e-3",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.3487971957165001154189555588872414496750e-3",
+              "seconds": 0.33,
+              "max_rss_mib": 13.7,
+              "bdd_nodes": 391
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.0013487971957165004",
+              "seconds": 0.412,
+              "max_rss_mib": 13.6
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.0013487971957165004",
+              "seconds": 0.218,
+              "max_rss_mib": 14.0
+            }
+          },
+          "methods_agree_to": 2.1098875749807538e-16,
+          "previous": [
+            {
+              "value": "1.34880E-03",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.079099444149501e-06
+            },
+            {
+              "value": "0.0013488",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 2.079099444149501e-06
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 16200,
+          "value": "16200",
+          "order_distribution": [
+            0,
+            7,
+            728,
+            3585,
+            11880
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "16200",
+              "seconds": 0.286,
+              "max_rss_mib": 16.9
+            }
+          },
+          "previous": [
+            {
+              "value": "16,200",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9204",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9204.xml",
+          "sha256": "3c704d215f0ee280928f63eedb7d28c4fa57b13d173a0de08d79050edf70daa9",
+          "bytes": 8073
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9204.safetensors",
+          "sha256": "64b6266f0c275cdf197f722bb196fc5e216ec68cb3f649d5fee8484659dc6446",
+          "bytes": 2124
+        }
+      },
+      "top": {
+        "fault_tree": "das9204",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 53,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 30,
+        "gates_by_type": {
+          "and": 12,
+          "or": 18,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 30,
+        "atleast_k_of_n": {},
+        "edges": 101,
+        "edges_to_gates": 32,
+        "edges_to_basic_events": 69,
+        "max_fan_in": 5,
+        "depth": 6,
+        "shared_gates": 2,
+        "shared_basic_events": 13,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 53,
+        "gates": 27,
+        "basic_events_named_as_inputs": 53,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.1694159512164885105925534773189445512879e-11",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.1694159512164885105925534773189445512879e-11",
+              "seconds": 0.237,
+              "max_rss_mib": 13.8,
+              "bdd_nodes": 312
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "2.1694159512164882e-11",
+              "seconds": 0.448,
+              "max_rss_mib": 13.2
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "2.1694159512164882e-11",
+              "seconds": 0.248,
+              "max_rss_mib": 13.5
+            }
+          },
+          "methods_agree_to": 1.4316874239961027e-16,
+          "previous": [
+            {
+              "value": "6.07651E-08",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2799.988900534556
+            },
+            {
+              "value": "2.16942e-11",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.8663011624022924e-06
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 16704,
+          "value": "16704",
+          "order_distribution": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2304,
+            9504,
+            1152,
+            288,
+            1152,
+            0,
+            0,
+            0,
+            2304
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "16704",
+              "seconds": 0.283,
+              "max_rss_mib": 16.9
+            }
+          },
+          "previous": [
+            {
+              "value": "16,704",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9205",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9205.xml",
+          "sha256": "f2b54fc0b3c2dcdc727751c96e4247012163882a76f0c467256239551e9818de",
+          "bytes": 6722
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9205.safetensors",
+          "sha256": "69a6d71d69c2534a8c01b61854ae813773ef14518773867a20eea277bd63c433",
+          "bytes": 1888
+        }
+      },
+      "top": {
+        "fault_tree": "das9205",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 51,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 20,
+        "gates_by_type": {
+          "and": 2,
+          "or": 18,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 20,
+        "atleast_k_of_n": {},
+        "edges": 72,
+        "edges_to_gates": 20,
+        "edges_to_basic_events": 52,
+        "max_fan_in": 5,
+        "depth": 5,
+        "shared_gates": 1,
+        "shared_basic_events": 1,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 51,
+        "gates": 20,
+        "basic_events_named_as_inputs": 51,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.3840773541217104388443744879502369295173e-8",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.3840773541217104388443744879502369295173e-8",
+              "seconds": 0.212,
+              "max_rss_mib": 13.7,
+              "bdd_nodes": 239
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "1.3840773541217103e-08",
+              "seconds": 0.293,
+              "max_rss_mib": 14.0
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "1.3840773541217103e-08",
+              "seconds": 0.201,
+              "max_rss_mib": 13.0
+            }
+          },
+          "methods_agree_to": 1.0031547302936422e-16,
+          "previous": [
+            {
+              "value": "1.38408E-08",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.911654924258292e-06
+            },
+            {
+              "value": "1.38408e-08",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.911654924258292e-06
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 17280,
+          "value": "17280",
+          "order_distribution": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            17280
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "17280",
+              "seconds": 0.327,
+              "max_rss_mib": 17.5
+            }
+          },
+          "previous": [
+            {
+              "value": "17,280",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9206",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9206.xml",
+          "sha256": "b88a9c0ce1d4ce24699859427f5aeb11ce8aaa190324dd30a2c25da54944c198",
+          "bytes": 23006
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9206.safetensors",
+          "sha256": "db8ddafa6c4a58d1b50ee57b6063b7382641e139aa64d0719257f58c2b962407",
+          "bytes": 5554
+        }
+      },
+      "top": {
+        "fault_tree": "das9206",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 121,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 112,
+        "gates_by_type": {
+          "and": 21,
+          "or": 91,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 112,
+        "atleast_k_of_n": {},
+        "edges": 335,
+        "edges_to_gates": 116,
+        "edges_to_basic_events": 219,
+        "max_fan_in": 10,
+        "depth": 11,
+        "shared_gates": 5,
+        "shared_basic_events": 34,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 121,
+        "gates": 111,
+        "basic_events_named_as_inputs": 121,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.2968683798944239872172424336509166572805e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.2968683798944239872172424336509166572805e-1",
+              "seconds": 0.404,
+              "max_rss_mib": 14.7,
+              "bdd_nodes": 5151
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.22968683798944239",
+              "seconds": 0.477,
+              "max_rss_mib": 14.2
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.22968683798944239",
+              "seconds": 0.225,
+              "max_rss_mib": 14.3
+            }
+          },
+          "methods_agree_to": 3.797224220469258e-17,
+          "previous": [
+            {
+              "value": "2.29687E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 7.053541205035228e-07
+            },
+            {
+              "value": "0.229686838",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 4.5965199271718994e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 19518,
+          "value": "19518",
+          "order_distribution": [
+            25,
+            96,
+            627,
+            8327,
+            8895,
+            1548
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "19518",
+              "seconds": 0.307,
+              "max_rss_mib": 17.0
+            }
+          },
+          "previous": [
+            {
+              "value": "19,518",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9207",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9207.xml",
+          "sha256": "7d9f9c2ec6a11b8e56d25e1475f9f31f6b23ba6d8f5c4837ad23166b115ea4b9",
+          "bytes": 56051
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9207.safetensors",
+          "sha256": "4840c98f75783b9b669787a15ad841ab5b6f514b41e04dc10cee63853fab30f7",
+          "bytes": 12785
+        }
+      },
+      "top": {
+        "fault_tree": "das9207",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 276,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 324,
+        "gates_by_type": {
+          "and": 59,
+          "or": 216,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 49
+        },
+        "named_gates": 324,
+        "atleast_k_of_n": {},
+        "edges": 807,
+        "edges_to_gates": 424,
+        "edges_to_basic_events": 383,
+        "max_fan_in": 7,
+        "depth": 18,
+        "shared_gates": 65,
+        "shared_basic_events": 39,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 276,
+        "gates": 260,
+        "basic_events_named_as_inputs": 276,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "3.4669588835920808197959084645540280505296e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "3.4669588835920808197959084645540280505296e-1",
+              "seconds": 0.797,
+              "max_rss_mib": 29.0,
+              "bdd_nodes": 36574
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.34669588835920806",
+              "seconds": 1.27,
+              "max_rss_mib": 34.2
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.34669588835920806",
+              "seconds": 0.633,
+              "max_rss_mib": 26.3
+            }
+          },
+          "methods_agree_to": 6.339732193097881e-17,
+          "previous": [
+            {
+              "value": "3.46696E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 3.2201360231405605e-07
+            },
+            {
+              "value": "0.3466958884",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.1765907641265437e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 25988,
+          "value": "25988",
+          "order_distribution": [
+            32,
+            1245,
+            10805,
+            13906
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "25988",
+              "seconds": 1.435,
+              "max_rss_mib": 39.0
+            }
+          },
+          "previous": [
+            {
+              "value": "25,988",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9208",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9208.xml",
+          "sha256": "ed057e87de736a7d65732be33d2d7603259fdd69e70f4cc311f03b377645b31e",
+          "bytes": 24571
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9208.safetensors",
+          "sha256": "3f79a4c846a462e84109225511d7f4abe5ce48e0864422d69c0dbc6c18a7acfb",
+          "bytes": 5861
+        }
+      },
+      "top": {
+        "fault_tree": "das9208",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 103,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 145,
+        "gates_by_type": {
+          "and": 33,
+          "or": 112,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 145,
+        "atleast_k_of_n": {},
+        "edges": 399,
+        "edges_to_gates": 182,
+        "edges_to_basic_events": 217,
+        "max_fan_in": 10,
+        "depth": 17,
+        "shared_gates": 26,
+        "shared_basic_events": 43,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 103,
+        "gates": 131,
+        "basic_events_named_as_inputs": 103,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.3017896918879911195643332053981372894739e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.3017896918879911195643332053981372894739e-2",
+              "seconds": 0.357,
+              "max_rss_mib": 19.2,
+              "bdd_nodes": 15208
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.013017896918879909",
+              "seconds": 0.324,
+              "max_rss_mib": 16.5
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.013017896918879909",
+              "seconds": 0.276,
+              "max_rss_mib": 14.2
+            }
+          },
+          "methods_agree_to": 1.6866344431331535e-16,
+          "previous": [
+            {
+              "value": "1.30179E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.3668339886266845e-07
+            },
+            {
+              "value": "0.01301789692",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 8.604222412701689e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 8060,
+          "value": "8060",
+          "order_distribution": [
+            0,
+            134,
+            888,
+            2768,
+            3020,
+            1250
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "8060",
+              "seconds": 0.389,
+              "max_rss_mib": 18.2
+            }
+          },
+          "previous": [
+            {
+              "value": "8,060",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9209",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9209.xml",
+          "sha256": "449ace6b7890f761dce382177c0f5b9bb7f0d075e7e07dcd95a428dd301a6c8a",
+          "bytes": 16381
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9209.safetensors",
+          "sha256": "534fd121f0a2f4bbeab9347cbdbd2fd5f96c4215ee45a8c076cbb4717aaae94d",
+          "bytes": 4122
+        }
+      },
+      "top": {
+        "fault_tree": "das9209",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 109,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 73,
+        "gates_by_type": {
+          "and": 18,
+          "or": 55,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 73,
+        "atleast_k_of_n": {},
+        "edges": 182,
+        "edges_to_gates": 72,
+        "edges_to_basic_events": 110,
+        "max_fan_in": 4,
+        "depth": 6,
+        "shared_gates": 0,
+        "shared_basic_events": 1,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 109,
+        "gates": 73,
+        "basic_events_named_as_inputs": 109,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.0580018854739493257686048540688030842998e-13",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.0580018854739493257686048540688030842998e-13",
+              "seconds": 0.378,
+              "max_rss_mib": 13.6,
+              "bdd_nodes": 561
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "seconds": 90.085,
+              "max_rss_mib": 13.5
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "1.0580018854739489e-13",
+              "seconds": 0.204,
+              "max_rss_mib": 13.8
+            }
+          },
+          "methods_agree_to": 4.024270756978271e-16,
+          "previous": [
+            {
+              "value": "1.05800E-13",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.7821083073789983e-06
+            },
+            {
+              "value": "1.058e-13",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.7821083073789983e-06
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": null,
+          "value": "8.20E+10",
+          "order_distribution": null,
+          "kind": "published",
+          "method": null,
+          "source": "README.md of this repository at 360c265, before this manifest",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "seconds": 90.06,
+              "max_rss_mib": 16.9
+            },
+            "scram-bdd-cut-sets-60min": {
+              "status": "timeout",
+              "seconds": 3600.044,
+              "max_rss_mib": 15.6
+            }
+          },
+          "previous": [
+            {
+              "value": "8.20E+10",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9601",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9601.xml",
+          "sha256": "96080dd6fbd1d3d681a6c34c8e7d481fef60216c437fb50c1d7bad3f9a86ac9d",
+          "bytes": 39547
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9601.safetensors",
+          "sha256": "ec9a12f259afc372e2d7b19744fb74ed3aa03100d2d4988da12f9bd8bc32a2d4",
+          "bytes": 8783
+        }
+      },
+      "top": {
+        "fault_tree": "das9601",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 122,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 288,
+        "gates_by_type": {
+          "and": 60,
+          "or": 166,
+          "atleast": 36,
+          "xor": 12,
+          "not": 14,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 288,
+        "atleast_k_of_n": {
+          "2/3": 36
+        },
+        "edges": 670,
+        "edges_to_gates": 464,
+        "edges_to_basic_events": 206,
+        "max_fan_in": 4,
+        "depth": 20,
+        "shared_gates": 69,
+        "shared_basic_events": 29,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": false,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 122,
+        "gates": 220,
+        "basic_events_named_as_inputs": 122,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "4.2344028873688327649401627556653985379139e-3",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "4.2344028873688327649401627556653985379139e-3",
+              "seconds": 4.254,
+              "max_rss_mib": 183.6,
+              "bdd_nodes": 410435
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.0042344028873692041",
+              "seconds": 1.414,
+              "max_rss_mib": 36.1
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.0042344028873692041",
+              "seconds": 0.631,
+              "max_rss_mib": 26.7
+            }
+          },
+          "methods_agree_to": 8.769478713160051e-14,
+          "previous": [
+            {
+              "value": "4.23440E-03",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 6.818833515766586e-07
+            },
+            {
+              "value": "0.0042344",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 6.818833515766586e-07
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 4259,
+          "value": "4259",
+          "order_distribution": [
+            0,
+            47,
+            80,
+            319,
+            342,
+            571,
+            580,
+            1168,
+            1152
+          ],
+          "kind": "minimal-cut-sets-without-negations",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "4259",
+              "seconds": 0.854,
+              "max_rss_mib": 31.7
+            }
+          },
+          "previous": [
+            {
+              "value": "4,259",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "das9701",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/das9701.xml",
+          "sha256": "729de7f2ccaeb732d8e0d21281b7d1eaec30117c4e1013f413149c76b358e299",
+          "bytes": 344237
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/das9701.safetensors",
+          "sha256": "82a5c6386a0d449c5963151e988a70ac58ca12ba00ad6299ec112e0c0e6f891f",
+          "bytes": 70056
+        }
+      },
+      "top": {
+        "fault_tree": "das9701",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 267,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 3218,
+        "gates_by_type": {
+          "and": 1738,
+          "or": 488,
+          "atleast": 0,
+          "xor": 0,
+          "not": 992,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 2226,
+        "atleast_k_of_n": {},
+        "edges": 9867,
+        "edges_to_gates": 8073,
+        "edges_to_basic_events": 1794,
+        "max_fan_in": 111,
+        "depth": 50,
+        "shared_gates": 510,
+        "shared_basic_events": 266,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": false,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 267,
+        "gates": 1830,
+        "basic_events_named_as_inputs": 267,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "7.4469429994499013274647189125833422682779e-2",
+          "kind": "exact",
+          "method": "reference-bdd-60min",
+          "runs": {
+            "reference-bdd": {
+              "status": "timeout",
+              "seconds": 90.94,
+              "max_rss_mib": 3939.1
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "seconds": 90.225,
+              "max_rss_mib": 743.8
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "crash",
+              "seconds": 0.999,
+              "max_rss_mib": 21.9
+            },
+            "scram-bdd-60min": {
+              "status": "ok",
+              "value": "0.074469429994498987",
+              "seconds": 2736.669,
+              "max_rss_mib": 13113.2
+            },
+            "reference-bdd-60min": {
+              "status": "ok",
+              "value": "7.4469429994499013274647189125833422682779e-2",
+              "seconds": 789.202,
+              "max_rss_mib": 37584.7,
+              "bdd_nodes": 82428306
+            }
+          },
+          "methods_agree_to": 3.528246045533948e-16,
+          "previous": [
+            {
+              "value": "7.44694E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 4.027759983591967e-07
+            },
+            {
+              "value": "0.0744694",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 4.027759983591967e-07
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 26299506,
+          "value": "26299506",
+          "order_distribution": null,
+          "kind": "published",
+          "method": null,
+          "source": "README.md of this repository at 360c265, before this manifest",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "crash",
+              "seconds": 1.179,
+              "max_rss_mib": 21.4
+            },
+            "scram-bdd-cut-sets-60min": {
+              "status": "timeout",
+              "seconds": 3600.315,
+              "max_rss_mib": 3291.2
+            },
+            "scram-bdd-60min": {
+              "status": "ok",
+              "value": "26299506",
+              "seconds": 2736.669,
+              "max_rss_mib": 13113.2
+            }
+          },
+          "previous": [
+            {
+              "value": "26,299,506",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edf9201",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edf9201.xml",
+          "sha256": "de6240795914b53765ff5394fbace8eca16a5561a2e98692a8d639e3e15a5231",
+          "bytes": 32747
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edf9201.safetensors",
+          "sha256": "5dc15f74377efaba3887feb634211e89b6c70833d14342c9326b7088739600e6",
+          "bytes": 7456
+        }
+      },
+      "top": {
+        "fault_tree": "edf9201",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 183,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 132,
+        "gates_by_type": {
+          "and": 12,
+          "or": 119,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 1
+        },
+        "named_gates": 132,
+        "atleast_k_of_n": {},
+        "edges": 494,
+        "edges_to_gates": 160,
+        "edges_to_basic_events": 334,
+        "max_fan_in": 15,
+        "depth": 12,
+        "shared_gates": 11,
+        "shared_basic_events": 87,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 183,
+        "gates": 122,
+        "basic_events_named_as_inputs": 183,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "3.2459144672875199183310542447147847604937e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "3.2459144672875199183310542447147847604937e-1",
+              "seconds": 0.877,
+              "max_rss_mib": 18.2,
+              "bdd_nodes": 11932
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.32459144672875206",
+              "seconds": 2.8,
+              "max_rss_mib": 15.4
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.32459144672875201",
+              "seconds": 0.332,
+              "max_rss_mib": 14.6
+            }
+          },
+          "methods_agree_to": 2.1000828969006338e-16,
+          "previous": [
+            {
+              "value": "3.24591E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.3762801099474021e-06
+            },
+            {
+              "value": "0.3245914467",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 8.857901871065724e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 579720,
+          "value": "579720",
+          "order_distribution": [
+            25,
+            1667,
+            36604,
+            308400,
+            151904,
+            81120
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "579720",
+              "seconds": 1.868,
+              "max_rss_mib": 18.3
+            }
+          },
+          "previous": [
+            {
+              "value": "579,720",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edf9202",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edf9202.xml",
+          "sha256": "da665f9bf2e0d415199bc91c9dc255242e0d0bd71c12160de2d57fbb5e2bbcfb",
+          "bytes": 86499
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edf9202.safetensors",
+          "sha256": "5a4dc0616ae1174515c0e64f337b4cb40308948da350e92be2791cd5a3847e13",
+          "bytes": 19962
+        }
+      },
+      "top": {
+        "fault_tree": "edf9202",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 458,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 435,
+        "gates_by_type": {
+          "and": 45,
+          "or": 388,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 2
+        },
+        "named_gates": 435,
+        "atleast_k_of_n": {},
+        "edges": 1191,
+        "edges_to_gates": 460,
+        "edges_to_basic_events": 731,
+        "max_fan_in": 16,
+        "depth": 95,
+        "shared_gates": 21,
+        "shared_basic_events": 137,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 458,
+        "gates": 418,
+        "basic_events_named_as_inputs": 458,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "7.8130245133330769588032640864519528232836e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "7.8130245133330769588032640864519528232836e-1",
+              "seconds": 18.025,
+              "max_rss_mib": 963.0,
+              "bdd_nodes": 1704243
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.78130245133330756",
+              "seconds": 0.832,
+              "max_rss_mib": 15.4
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.78130245133330756",
+              "seconds": 0.366,
+              "max_rss_mib": 15.1
+            }
+          },
+          "methods_agree_to": 1.73915141539314e-16,
+          "previous": [
+            {
+              "value": "7.81302E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 5.776678505560444e-07
+            },
+            {
+              "value": "0.7813024513",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 4.2630988580013004e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 130112,
+          "value": "130112",
+          "order_distribution": [
+            138,
+            1812,
+            3320,
+            8600,
+            26418,
+            12992,
+            76832
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "130112",
+              "seconds": 0.783,
+              "max_rss_mib": 18.2
+            }
+          },
+          "previous": [
+            {
+              "value": "130,112",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edf9203",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edf9203.xml",
+          "sha256": "29cbc77ebfce11eba92d9d906886e5571f029ac55ceee05bcd2ff55d91528d56",
+          "bytes": 177277
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edf9203.safetensors",
+          "sha256": "48bea09b7fe1fd1a3666d610d92963ccdcb4c3b5ee10ef15c99e33c951fd9a6f",
+          "bytes": 34038
+        }
+      },
+      "top": {
+        "fault_tree": "edf9203",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 362,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 475,
+        "gates_by_type": {
+          "and": 117,
+          "or": 358,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 475,
+        "atleast_k_of_n": {},
+        "edges": 4880,
+        "edges_to_gates": 730,
+        "edges_to_basic_events": 4150,
+        "max_fan_in": 17,
+        "depth": 27,
+        "shared_gates": 63,
+        "shared_basic_events": 337,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 362,
+        "gates": 475,
+        "basic_events_named_as_inputs": 362,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "5.9958909766555175712574089565967631677202e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "5.9958909766555175712574089565967631677202e-1",
+              "seconds": 12.895,
+              "max_rss_mib": 632.3,
+              "bdd_nodes": 1234977
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "value": "0.59958909766555168",
+              "seconds": 90.13,
+              "max_rss_mib": 248.6
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.59958909766555168",
+              "seconds": 2.551,
+              "max_rss_mib": 99.0
+            }
+          },
+          "methods_agree_to": 1.2863099278479558e-16,
+          "previous": [
+            {
+              "value": "5.99589E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.6288747099868578e-07
+            },
+            {
+              "value": "0.5995890977",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 5.745308413441865e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 20807446,
+          "value": "20807446",
+          "order_distribution": [
+            37,
+            8331,
+            318810,
+            1546420,
+            1706564,
+            1832968,
+            3396628,
+            4572192,
+            4982072,
+            2136544,
+            297640,
+            9240
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "20807446",
+              "seconds": 69.119,
+              "max_rss_mib": 247.2
+            }
+          },
+          "previous": [
+            {
+              "value": "20,807,446",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edf9204",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edf9204.xml",
+          "sha256": "e682ff939b793fa321b991e4fa9ee0af05f90480034cc0ad3bdc8add0a9800bb",
+          "bytes": 67397
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edf9204.safetensors",
+          "sha256": "b4e53b8bbb3a444e8dda4bbc53c94e795fe6881fcbb851c4be91947190e0b85c",
+          "bytes": 15259
+        }
+      },
+      "top": {
+        "fault_tree": "edf9204",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 323,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 375,
+        "gates_by_type": {
+          "and": 106,
+          "or": 268,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 1
+        },
+        "named_gates": 375,
+        "atleast_k_of_n": {},
+        "edges": 993,
+        "edges_to_gates": 505,
+        "edges_to_basic_events": 488,
+        "max_fan_in": 8,
+        "depth": 33,
+        "shared_gates": 51,
+        "shared_basic_events": 107,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 323,
+        "gates": 321,
+        "basic_events_named_as_inputs": 323,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "5.2537428846750551807946671629429871366517e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "5.2537428846750551807946671629429871366517e-1",
+              "seconds": 80.283,
+              "max_rss_mib": 2924.3,
+              "bdd_nodes": 6140917
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "value": "0.52537428846750567",
+              "seconds": 90.106,
+              "max_rss_mib": 223.2
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.52537428846750556",
+              "seconds": 2.761,
+              "max_rss_mib": 112.5
+            }
+          },
+          "methods_agree_to": 2.891662889077641e-16,
+          "previous": [
+            {
+              "value": "5.25374E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 5.490704662375598e-07
+            },
+            {
+              "value": "0.5253742885",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 6.185015641956577e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 32580630,
+          "value": "32580630",
+          "order_distribution": [
+            33,
+            6433,
+            130596,
+            285940,
+            1404104,
+            2775970,
+            4157928,
+            5782056,
+            6181320,
+            4773652,
+            3745544,
+            2516550,
+            762552,
+            57472,
+            480
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "value": "32580630",
+              "seconds": 90.136,
+              "max_rss_mib": 123.9
+            }
+          },
+          "previous": [
+            {
+              "value": "32,580,630",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edf9205",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edf9205.xml",
+          "sha256": "705929a83ea6e06548e7e32bd0df95ee5d521c0e5d03e2e5684ef3d8896e4cf8",
+          "bytes": 29164
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edf9205.safetensors",
+          "sha256": "bc4ec3d0d0977744dcadb73ab41cbc9fd4e24a06d8b9318d56d880c5a59c1544",
+          "bytes": 6808
+        }
+      },
+      "top": {
+        "fault_tree": "edf9205",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 165,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 142,
+        "gates_by_type": {
+          "and": 30,
+          "or": 112,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 142,
+        "atleast_k_of_n": {},
+        "edges": 391,
+        "edges_to_gates": 169,
+        "edges_to_basic_events": 222,
+        "max_fan_in": 8,
+        "depth": 19,
+        "shared_gates": 18,
+        "shared_basic_events": 44,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 165,
+        "gates": 126,
+        "basic_events_named_as_inputs": 165,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.0935090575815592821041879159478762713847e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.0935090575815592821041879159478762713847e-1",
+              "seconds": 0.41,
+              "max_rss_mib": 18.6,
+              "bdd_nodes": 12536
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.2093509057581559",
+              "seconds": 0.354,
+              "max_rss_mib": 15.1
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.2093509057581559",
+              "seconds": 0.349,
+              "max_rss_mib": 14.1
+            }
+          },
+          "methods_agree_to": 1.34751835390594e-16,
+          "previous": [
+            {
+              "value": "2.09351E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 4.5016210333791734e-07
+            },
+            {
+              "value": "0.2093509058",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.9987528421739842e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 21308,
+          "value": "21308",
+          "order_distribution": [
+            15,
+            1089,
+            4247,
+            6662,
+            2671,
+            2112,
+            3132,
+            1380
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "21308",
+              "seconds": 0.364,
+              "max_rss_mib": 18.3
+            }
+          },
+          "previous": [
+            {
+              "value": "21,308",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edf9206",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edf9206.xml",
+          "sha256": "77c7f516b35626feef01282a467f1121750c34038c2ff5695153bbf881f72f1c",
+          "bytes": 53478
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edf9206.safetensors",
+          "sha256": "21d1299bb7458e1616837b49f864ecbc0560b2be254f01119512ebcefcbe86bc",
+          "bytes": 13403
+        }
+      },
+      "top": {
+        "fault_tree": "edf9206",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 240,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 362,
+        "gates_by_type": {
+          "and": 126,
+          "or": 234,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 2
+        },
+        "named_gates": 362,
+        "atleast_k_of_n": {},
+        "edges": 728,
+        "edges_to_gates": 482,
+        "edges_to_basic_events": 246,
+        "max_fan_in": 5,
+        "depth": 43,
+        "shared_gates": 105,
+        "shared_basic_events": 6,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 240,
+        "gates": 360,
+        "basic_events_named_as_inputs": 240,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "8.6150016070205360608836852142996298175481e-12",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "8.6150016070205360608836852142996298175481e-12",
+              "seconds": 4.016,
+              "max_rss_mib": 241.1,
+              "bdd_nodes": 455203
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "seconds": 90.118,
+              "max_rss_mib": 14.7
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "8.615001607020534e-12",
+              "seconds": 0.338,
+              "max_rss_mib": 14.7
+            }
+          },
+          "methods_agree_to": 2.392203483206369e-16,
+          "previous": [
+            {
+              "value": "8.61500E-12",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.8653746213480572e-07
+            },
+            {
+              "value": "8.615e-12",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.8653746213480572e-07
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 7159688704,
+          "value": "7159688704",
+          "order_distribution": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            8,
+            72,
+            336,
+            1104,
+            3272,
+            12336,
+            58848,
+            268768,
+            1046352,
+            3447632,
+            9774072,
+            24253608,
+            53406968,
+            105448056,
+            188103888,
+            304819784,
+            450403752,
+            608256576,
+            751583048,
+            849699552,
+            877955520,
+            827243040,
+            708368960,
+            548627040,
+            381878432,
+            236928640,
+            129648480,
+            61738560,
+            25153440,
+            8577504,
+            2377440,
+            513760,
+            81120,
+            8320,
+            416
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets-60min",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "seconds": 90.108,
+              "max_rss_mib": 18.4
+            },
+            "scram-bdd-cut-sets-60min": {
+              "status": "output-limit",
+              "value": "7159688704",
+              "seconds": 2386.474,
+              "max_rss_mib": 15.2
+            }
+          },
+          "previous": [
+            {
+              "value": "385,825,320",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.9461114392048294
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa14b",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa14b.xml",
+          "sha256": "41017bb1b7fd8181cc00385891a0c08661aed4565712435ee661207e8deec5f2",
+          "bytes": 59182
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa14b.safetensors",
+          "sha256": "91fd52cb02e109c663ebeccbf8da0ad422896955276290a6118e8c88689c7b78",
+          "bytes": 13254
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa14b",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 311,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 290,
+        "gates_by_type": {
+          "and": 70,
+          "or": 219,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 1
+        },
+        "named_gates": 290,
+        "atleast_k_of_n": {},
+        "edges": 852,
+        "edges_to_gates": 360,
+        "edges_to_basic_events": 492,
+        "max_fan_in": 8,
+        "depth": 21,
+        "shared_gates": 39,
+        "shared_basic_events": 117,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 311,
+        "gates": 249,
+        "basic_events_named_as_inputs": 311,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.9561954567959740035967855227852690072344e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.9561954567959740035967855227852690072344e-1",
+              "seconds": 8.274,
+              "max_rss_mib": 358.2,
+              "bdd_nodes": 681834
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "value": "0.29561954567959731",
+              "seconds": 90.165,
+              "max_rss_mib": 228.6
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.29561954567959731",
+              "seconds": 1.406,
+              "max_rss_mib": 43.4
+            }
+          },
+          "methods_agree_to": 3.0566205744126758e-16,
+          "previous": [
+            {
+              "value": "2.95620E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.5368415561129654e-06
+            },
+            {
+              "value": "0.2956195457",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 6.90164095659442e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 105955422,
+          "value": "105955422",
+          "order_distribution": [
+            19,
+            1427,
+            111352,
+            882240,
+            3386824,
+            5357784,
+            7565584,
+            14909976,
+            22964368,
+            20284928,
+            18484464,
+            9612312,
+            2232000,
+            162144
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "value": "105955422",
+              "seconds": 90.154,
+              "max_rss_mib": 227.1
+            }
+          },
+          "previous": [
+            {
+              "value": "105,955,422",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa14o",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa14o.xml",
+          "sha256": "c09d25ae5fbaf6658982c471ef42e41ff38e52f91b11719b28f94a6eb6f596d1",
+          "bytes": 51401
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa14o.safetensors",
+          "sha256": "ef95581922698fa1200fc459ac83c0fa81c879d9be1b9cb86bf9f39836f75efb",
+          "bytes": 11697
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa14o",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 311,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 173,
+        "gates_by_type": {
+          "and": 42,
+          "or": 123,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 8
+        },
+        "named_gates": 173,
+        "atleast_k_of_n": {},
+        "edges": 821,
+        "edges_to_gates": 434,
+        "edges_to_basic_events": 387,
+        "max_fan_in": 35,
+        "depth": 10,
+        "shared_gates": 80,
+        "shared_basic_events": 34,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 311,
+        "gates": 165,
+        "basic_events_named_as_inputs": 311,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.9705711075127736555002675541339491353695e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.9705711075127736555002675541339491353695e-1",
+              "seconds": 15.809,
+              "max_rss_mib": 922.8,
+              "bdd_nodes": 2031275
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "value": "0.29705711075127728",
+              "seconds": 90.187,
+              "max_rss_mib": 383.2
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.29705711075127733",
+              "seconds": 1.034,
+              "max_rss_mib": 47.7
+            }
+          },
+          "methods_agree_to": 2.8799184957751606e-16,
+          "previous": [
+            {
+              "value": "2.97057E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 3.728282318691265e-07
+            },
+            {
+              "value": "0.2970571108",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.6401773492898531e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 105927244,
+          "value": "105927244",
+          "order_distribution": [
+            19,
+            1485,
+            108804,
+            872712,
+            3384648,
+            5355512,
+            7555072,
+            14908776,
+            22964368,
+            20284928,
+            18484464,
+            9612312,
+            2232000,
+            162144
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "value": "105927244",
+              "seconds": 90.164,
+              "max_rss_mib": 354.2
+            }
+          },
+          "previous": [
+            {
+              "value": "105,927,244",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa14p",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa14p.xml",
+          "sha256": "79abc6f1cde49e39708855c688cd33c1c16c17c276c0cf4fe226664a29f4c532",
+          "bytes": 28166
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa14p.safetensors",
+          "sha256": "c45adb14ed319f176eefa9e9bddec3b5070675281500d6191d40dfd220a6ec8b",
+          "bytes": 6250
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa14p",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 124,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 101,
+        "gates_by_type": {
+          "and": 42,
+          "or": 51,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 8
+        },
+        "named_gates": 101,
+        "atleast_k_of_n": {},
+        "edges": 562,
+        "edges_to_gates": 160,
+        "edges_to_basic_events": 402,
+        "max_fan_in": 35,
+        "depth": 9,
+        "shared_gates": 28,
+        "shared_basic_events": 86,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 124,
+        "gates": 93,
+        "basic_events_named_as_inputs": 124,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "8.0705921772185778268223603677497266713528e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "8.0705921772185778268223603677497266713528e-2",
+              "seconds": 2.693,
+              "max_rss_mib": 100.9,
+              "bdd_nodes": 210849
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.080705921772185774",
+              "seconds": 42.008,
+              "max_rss_mib": 719.3
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.080705921772185774",
+              "seconds": 2.129,
+              "max_rss_mib": 93.2
+            }
+          },
+          "methods_agree_to": 5.288612669248372e-17,
+          "previous": [
+            {
+              "value": "8.07059E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.6977184945270914e-07
+            },
+            {
+              "value": "0.08070592177",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 2.7083245197218018e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 415500,
+          "value": "415500",
+          "order_distribution": [
+            6,
+            257,
+            1516,
+            6124,
+            10446,
+            17552,
+            29307,
+            44840,
+            65013,
+            82879,
+            86318,
+            52050,
+            16904,
+            2288
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "415500",
+              "seconds": 27.031,
+              "max_rss_mib": 697.9
+            }
+          },
+          "previous": [
+            {
+              "value": "415,500",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa14q",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa14q.xml",
+          "sha256": "b87b07d90debfd82b31ee89fe50d4295e0350bb1a80949bb072b2a42e06a3a7e",
+          "bytes": 52499
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa14q.safetensors",
+          "sha256": "f15af8c7007e8b84acd7e96527c8cc0a361a6df230c054ffab3f411881677a47",
+          "bytes": 12026
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa14q",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 311,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 194,
+        "gates_by_type": {
+          "and": 55,
+          "or": 127,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 12
+        },
+        "named_gates": 194,
+        "atleast_k_of_n": {},
+        "edges": 826,
+        "edges_to_gates": 461,
+        "edges_to_basic_events": 365,
+        "max_fan_in": 21,
+        "depth": 12,
+        "shared_gates": 88,
+        "shared_basic_events": 26,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 311,
+        "gates": 182,
+        "basic_events_named_as_inputs": 311,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.9590549092253812485813664614747664840860e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.9590549092253812485813664614747664840860e-1",
+              "seconds": 11.079,
+              "max_rss_mib": 597.6,
+              "bdd_nodes": 1356165
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "value": "0.29590549092253809",
+              "seconds": 90.12,
+              "max_rss_mib": 618.4
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.29590549092253809",
+              "seconds": 1.077,
+              "max_rss_mib": 55.1
+            }
+          },
+          "methods_agree_to": 1.1780158772137355e-16,
+          "previous": [
+            {
+              "value": "2.95905E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.659051802635766e-06
+            },
+            {
+              "value": "0.2959054909",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 7.616663275787828e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 105950670,
+          "value": "105950670",
+          "order_distribution": [
+            19,
+            1439,
+            110644,
+            880344,
+            3386776,
+            5357592,
+            7563664,
+            14909976,
+            22964368,
+            20284928,
+            18484464,
+            9612312,
+            2232000,
+            162144
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "value": "105950670",
+              "seconds": 90.113,
+              "max_rss_mib": 612.4
+            }
+          },
+          "previous": [
+            {
+              "value": "105,950,670",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa14r",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa14r.xml",
+          "sha256": "bfc1fbd2622646001d52ac9ff0c20dd5a5fde4539a32c905320c64cacadd9aa2",
+          "bytes": 27931
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa14r.safetensors",
+          "sha256": "6d1eea53622b6ae39e22bd2ce5c7f3c5e333bf787b3fe7c6c0b880c1bea8df3f",
+          "bytes": 6411
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa14r",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 106,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 132,
+        "gates_by_type": {
+          "and": 55,
+          "or": 65,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 12
+        },
+        "named_gates": 132,
+        "atleast_k_of_n": {},
+        "edges": 559,
+        "edges_to_gates": 218,
+        "edges_to_basic_events": 341,
+        "max_fan_in": 17,
+        "depth": 11,
+        "shared_gates": 42,
+        "shared_basic_events": 72,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 106,
+        "gates": 120,
+        "basic_events_named_as_inputs": 106,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "2.0997657783370220093115268387905178225066e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "2.0997657783370220093115268387905178225066e-2",
+              "seconds": 3.356,
+              "max_rss_mib": 162.1,
+              "bdd_nodes": 375583
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.020997657783370212",
+              "seconds": 41.862,
+              "max_rss_mib": 769.1
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.020997657783370212",
+              "seconds": 1.317,
+              "max_rss_mib": 61.2
+            }
+          },
+          "methods_agree_to": 3.8542942988610435e-16,
+          "previous": [
+            {
+              "value": "2.09977E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.0105399476193825e-06
+            },
+            {
+              "value": "0.02099765778",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.6050457283785356e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 380412,
+          "value": "380412",
+          "order_distribution": [
+            1,
+            113,
+            889,
+            4229,
+            8283,
+            14451,
+            24428,
+            38946,
+            59201,
+            77269,
+            82276,
+            51134,
+            16904,
+            2288
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "380412",
+              "seconds": 38.161,
+              "max_rss_mib": 739.5
+            }
+          },
+          "previous": [
+            {
+              "value": "380,412",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa15b",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa15b.xml",
+          "sha256": "e13fe30c8f9da7ef94be973ec70814b36f1fdc3d73eeed7cc7833d844d36059b",
+          "bytes": 52406
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa15b.safetensors",
+          "sha256": "046fb126632c5a4ce2591d0841c6b91984ea0a956ad75fcba0a4a4d1f2820920",
+          "bytes": 11765
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa15b",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 283,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 249,
+        "gates_by_type": {
+          "and": 61,
+          "or": 187,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 1
+        },
+        "named_gates": 249,
+        "atleast_k_of_n": {},
+        "edges": 745,
+        "edges_to_gates": 302,
+        "edges_to_basic_events": 443,
+        "max_fan_in": 8,
+        "depth": 20,
+        "shared_gates": 28,
+        "shared_basic_events": 107,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 283,
+        "gates": 215,
+        "basic_events_named_as_inputs": 283,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "3.6273651689667911208998796908112275457500e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "3.6273651689667911208998796908112275457500e-1",
+              "seconds": 3.299,
+              "max_rss_mib": 172.0,
+              "bdd_nodes": 310501
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.36273651689667907",
+              "seconds": 18.465,
+              "max_rss_mib": 88.4
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.36273651689667907",
+              "seconds": 0.56,
+              "max_rss_mib": 28.6
+            }
+          },
+          "methods_agree_to": 1.1603460365439281e-16,
+          "previous": [
+            {
+              "value": "3.62737E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.3318298499996785e-06
+            },
+            {
+              "value": "0.3627365169",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 9.15509675844945e-12
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 2910473,
+          "value": "2910473",
+          "order_distribution": [
+            21,
+            3222,
+            62102,
+            260068,
+            232464,
+            245748,
+            624856,
+            726288,
+            442068,
+            250004,
+            58352,
+            5280
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "2910473",
+              "seconds": 10.31,
+              "max_rss_mib": 74.5
+            }
+          },
+          "previous": [
+            {
+              "value": "2,910,473",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa15o",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa15o.xml",
+          "sha256": "d5b411ccba8e294828d36862b91b45f8481bf5cc631600f4ed7c502af1e77e90",
+          "bytes": 43461
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa15o.safetensors",
+          "sha256": "c26e994ce11928f61b9ef3aeb00b61f66dcdc3f5a7119c0e0b3826bf070bb2ff",
+          "bytes": 9917
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa15o",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 283,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 138,
+        "gates_by_type": {
+          "and": 33,
+          "or": 98,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 7
+        },
+        "named_gates": 138,
+        "atleast_k_of_n": {},
+        "edges": 611,
+        "edges_to_gates": 278,
+        "edges_to_basic_events": 333,
+        "max_fan_in": 40,
+        "depth": 10,
+        "shared_gates": 59,
+        "shared_basic_events": 25,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 283,
+        "gates": 131,
+        "basic_events_named_as_inputs": 283,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "3.6295591521975258410051884156442788313277e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "3.6295591521975258410051884156442788313277e-1",
+              "seconds": 5.954,
+              "max_rss_mib": 307.5,
+              "bdd_nodes": 603084
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.36295591521975246",
+              "seconds": 19.436,
+              "max_rss_mib": 97.4
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.36295591521975257",
+              "seconds": 0.551,
+              "max_rss_mib": 23.0
+            }
+          },
+          "methods_agree_to": 3.4191623180029303e-16,
+          "previous": [
+            {
+              "value": "3.62956E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.3358276821186138e-07
+            },
+            {
+              "value": "0.3629559152",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 5.442144148156282e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 2906753,
+          "value": "2906753",
+          "order_distribution": [
+            21,
+            3234,
+            61514,
+            258796,
+            232416,
+            245556,
+            623224,
+            726288,
+            442068,
+            250004,
+            58352,
+            5280
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "2906753",
+              "seconds": 14.703,
+              "max_rss_mib": 94.1
+            }
+          },
+          "previous": [
+            {
+              "value": "2,906,753",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa15p",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa15p.xml",
+          "sha256": "f8fa84f4db209ed39500f34bd4bcc0735610f8ac1ddb0f10c7feeb91440cb212",
+          "bytes": 20484
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa15p.safetensors",
+          "sha256": "e8122d634e23aebfc00fa2b7599eab5d2476c779b03eadb530890e30f18be952",
+          "bytes": 4749
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa15p",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 100,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 80,
+        "gates_by_type": {
+          "and": 33,
+          "or": 40,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 7
+        },
+        "named_gates": 80,
+        "atleast_k_of_n": {},
+        "edges": 370,
+        "edges_to_gates": 122,
+        "edges_to_basic_events": 248,
+        "max_fan_in": 29,
+        "depth": 9,
+        "shared_gates": 20,
+        "shared_basic_events": 64,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 100,
+        "gates": 73,
+        "basic_events_named_as_inputs": 100,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "7.3630238231284509381093486445938375056760e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "7.3630238231284509381093486445938375056760e-2",
+              "seconds": 1.409,
+              "max_rss_mib": 67.9,
+              "bdd_nodes": 130558
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.073630238231284506",
+              "seconds": 1.76,
+              "max_rss_mib": 46.1
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.073630238231284506",
+              "seconds": 0.488,
+              "max_rss_mib": 20.9
+            }
+          },
+          "methods_agree_to": 4.591990420872164e-17,
+          "previous": [
+            {
+              "value": "7.36302E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 5.192334756447539e-07
+            },
+            {
+              "value": "0.07363023823",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.744540574564806e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 27870,
+          "value": "27870",
+          "order_distribution": [
+            6,
+            172,
+            826,
+            1300,
+            1980,
+            2862,
+            4305,
+            5958,
+            5218,
+            3755,
+            1320,
+            168
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "27870",
+              "seconds": 3.736,
+              "max_rss_mib": 88.9
+            }
+          },
+          "previous": [
+            {
+              "value": "27,870",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa15q",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa15q.xml",
+          "sha256": "0244a9446dcc6fad040bf30a84620273dda7aaa2ace147b7c435b7d4f5375a8e",
+          "bytes": 45746
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa15q.safetensors",
+          "sha256": "b8dbfaa878a1f246a97966a714624d5f2f57cabb2938520544c7a5c957a42041",
+          "bytes": 10543
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa15q",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 283,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 158,
+        "gates_by_type": {
+          "and": 45,
+          "or": 104,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 9
+        },
+        "named_gates": 158,
+        "atleast_k_of_n": {},
+        "edges": 659,
+        "edges_to_gates": 326,
+        "edges_to_basic_events": 333,
+        "max_fan_in": 42,
+        "depth": 12,
+        "shared_gates": 66,
+        "shared_basic_events": 23,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 283,
+        "gates": 149,
+        "basic_events_named_as_inputs": 283,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "3.6273651689667911208998796908112275457500e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "3.6273651689667911208998796908112275457500e-1",
+              "seconds": 4.623,
+              "max_rss_mib": 200.5,
+              "bdd_nodes": 409315
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.36273651689667913",
+              "seconds": 18.41,
+              "max_rss_mib": 91.5
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.36273651689667913",
+              "seconds": 0.629,
+              "max_rss_mib": 29.3
+            }
+          },
+          "methods_agree_to": 4.937471469413794e-17,
+          "previous": [
+            {
+              "value": "3.62737E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.3318298499996785e-06
+            },
+            {
+              "value": "0.3627365169",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 9.15509675844945e-12
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 2910473,
+          "value": "2910473",
+          "order_distribution": [
+            21,
+            3222,
+            62102,
+            260068,
+            232464,
+            245748,
+            624856,
+            726288,
+            442068,
+            250004,
+            58352,
+            5280
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "2910473",
+              "seconds": 10.96,
+              "max_rss_mib": 93.8
+            }
+          },
+          "previous": [
+            {
+              "value": "2,910,473",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "edfpa15r",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/edfpa15r.xml",
+          "sha256": "68b203b91955332d7fcb072e5d7445aea5c7231daa3e06d1b9e9e79c9b741a05",
+          "bytes": 21978
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/edfpa15r.safetensors",
+          "sha256": "816a565836e006dfc684c360ef44a328b99dffeff6b7995ba7df30be5ed406ce",
+          "bytes": 5206
+        }
+      },
+      "top": {
+        "fault_tree": "edfpa15r",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 88,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 110,
+        "gates_by_type": {
+          "and": 45,
+          "or": 56,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 9
+        },
+        "named_gates": 110,
+        "atleast_k_of_n": {},
+        "edges": 416,
+        "edges_to_gates": 175,
+        "edges_to_basic_events": 241,
+        "max_fan_in": 12,
+        "depth": 11,
+        "shared_gates": 32,
+        "shared_basic_events": 57,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 88,
+        "gates": 101,
+        "basic_events_named_as_inputs": 88,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.8975030707001916287373212768685000807370e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.8975030707001916287373212768685000807370e-2",
+              "seconds": 1.481,
+              "max_rss_mib": 55.6,
+              "bdd_nodes": 110184
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.018975030707001912",
+              "seconds": 4.828,
+              "max_rss_mib": 83.0
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.018975030707001912",
+              "seconds": 0.619,
+              "max_rss_mib": 25.0
+            }
+          },
+          "methods_agree_to": 2.2594815676301463e-16,
+          "previous": [
+            {
+              "value": "1.89750E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.618284702166847e-06
+            },
+            {
+              "value": "0.01897503071",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.5800152099466558e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 26549,
+          "value": "26549",
+          "order_distribution": [
+            1,
+            92,
+            633,
+            1181,
+            1803,
+            2568,
+            4118,
+            5771,
+            5153,
+            3741,
+            1320,
+            168
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "26549",
+              "seconds": 2.577,
+              "max_rss_mib": 83.0
+            }
+          },
+          "previous": [
+            {
+              "value": "26,549",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "elf9601",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/elf9601.xml",
+          "sha256": "0da901891829f59e24fedc818e950a3c612c9c586e53f78d14b21286f97ef416",
+          "bytes": 37664
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/elf9601.safetensors",
+          "sha256": "40905fc83760569f3aef3669a8df986814196da8c9595ebf8217ac4f6e9919d4",
+          "bytes": 9336
+        }
+      },
+      "top": {
+        "fault_tree": "elf9601",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 145,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 242,
+        "gates_by_type": {
+          "and": 97,
+          "or": 145,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 242,
+        "atleast_k_of_n": {},
+        "edges": 619,
+        "edges_to_gates": 356,
+        "edges_to_basic_events": 263,
+        "max_fan_in": 5,
+        "depth": 87,
+        "shared_gates": 62,
+        "shared_basic_events": 81,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 145,
+        "gates": 242,
+        "basic_events_named_as_inputs": 145,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "9.6629098542546105317133058285515655158945e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "9.6629098542546105317133058285515655158945e-2",
+              "seconds": 16.164,
+              "max_rss_mib": 978.5,
+              "bdd_nodes": 2023460
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.096629098542546116",
+              "seconds": 1.102,
+              "max_rss_mib": 19.2
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.096629098542546116",
+              "seconds": 0.231,
+              "max_rss_mib": 14.6
+            }
+          },
+          "methods_agree_to": 1.1055538241424019e-16,
+          "previous": [
+            {
+              "value": "9.66291E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.508297103735419e-08
+            },
+            {
+              "value": "0.09662909854",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 2.6349260787235845e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 151348,
+          "value": "151348",
+          "order_distribution": [
+            10,
+            10,
+            112,
+            2510,
+            13982,
+            35908,
+            42560,
+            18752,
+            19328,
+            8448,
+            9728
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "151348",
+              "seconds": 0.786,
+              "max_rss_mib": 24.9
+            }
+          },
+          "previous": [
+            {
+              "value": "151,348",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ftr10",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/ftr10.xml",
+          "sha256": "06b857be024a49f50573cffa5d86d2728d87f0dcc3c44b69f0643fda235aeaa8",
+          "bytes": 27272
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/ftr10.safetensors",
+          "sha256": "70811c6355c2fbb793e54df4493964d4acd61f8691d19720173999d5ffdc9144",
+          "bytes": 6028
+        }
+      },
+      "top": {
+        "fault_tree": "ftr10",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 175,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 94,
+        "gates_by_type": {
+          "and": 26,
+          "or": 68,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 94,
+        "atleast_k_of_n": {},
+        "edges": 367,
+        "edges_to_gates": 98,
+        "edges_to_basic_events": 269,
+        "max_fan_in": 35,
+        "depth": 5,
+        "shared_gates": 5,
+        "shared_basic_events": 47,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 175,
+        "gates": 82,
+        "basic_events_named_as_inputs": 175,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "4.4867711967828859437359099723846565119638e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "4.4867711967828859437359099723846565119638e-1",
+              "seconds": 0.271,
+              "max_rss_mib": 17.5,
+              "bdd_nodes": 8974
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.44867711967828855",
+              "seconds": 0.221,
+              "max_rss_mib": 19.9
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.44867711967828855",
+              "seconds": 0.273,
+              "max_rss_mib": 13.9
+            }
+          },
+          "methods_agree_to": 9.889871591637057e-17,
+          "previous": [
+            {
+              "value": "4.48677E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.6673588499495043e-07
+            },
+            {
+              "value": "0.4486771197",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 4.838982126384461e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 305,
+          "value": "305",
+          "order_distribution": [
+            57,
+            243,
+            5
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "305",
+              "seconds": 0.293,
+              "max_rss_mib": 26.0
+            }
+          },
+          "previous": [
+            {
+              "value": "305",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "isp9601",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/isp9601.xml",
+          "sha256": "d13a7c1af037b666961e28998b090439076db9414040def703d0dc37bb51f236",
+          "bytes": 22537
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/isp9601.safetensors",
+          "sha256": "a1007373f7cf7de86d94b530354251defebe91ea4e3630afdd10b127c716ac97",
+          "bytes": 5544
+        }
+      },
+      "top": {
+        "fault_tree": "isp9601",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 143,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 104,
+        "gates_by_type": {
+          "and": 25,
+          "or": 78,
+          "atleast": 1,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 104,
+        "atleast_k_of_n": {
+          "3/4": 1
+        },
+        "edges": 266,
+        "edges_to_gates": 115,
+        "edges_to_basic_events": 151,
+        "max_fan_in": 6,
+        "depth": 11,
+        "shared_gates": 10,
+        "shared_basic_events": 8,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 143,
+        "gates": 104,
+        "basic_events_named_as_inputs": 143,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "5.7124492715537287220453315627852607853914e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "5.7124492715537287220453315627852607853914e-2",
+              "seconds": 0.464,
+              "max_rss_mib": 14.8,
+              "bdd_nodes": 2762
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.057124492715537288",
+              "seconds": 1.804,
+              "max_rss_mib": 21.2
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.057124492715537288",
+              "seconds": 0.238,
+              "max_rss_mib": 13.9
+            }
+          },
+          "methods_agree_to": 1.3646452639046692e-17,
+          "previous": [
+            {
+              "value": "5.71245E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.2751907923373553e-07
+            },
+            {
+              "value": "0.05712449272",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 7.812258047996409e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 276785,
+          "value": "276785",
+          "order_distribution": [
+            1,
+            587,
+            100,
+            85,
+            106920,
+            99036,
+            41904,
+            23160,
+            4704,
+            288
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "276785",
+              "seconds": 1.207,
+              "max_rss_mib": 27.1
+            }
+          },
+          "previous": [
+            {
+              "value": "276,785",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "isp9602",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/isp9602.xml",
+          "sha256": "a247a64bcc738b9a3197388ec5be4940d54a9ac7361bdde010a5319025fa2e1d",
+          "bytes": 21678
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/isp9602.safetensors",
+          "sha256": "5aeccf4dbad5dff4ec74396e9120a3d7d8051458e676642d4ae695c019947620",
+          "bytes": 5435
+        }
+      },
+      "top": {
+        "fault_tree": "isp9602",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 116,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 122,
+        "gates_by_type": {
+          "and": 26,
+          "or": 96,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 122,
+        "atleast_k_of_n": {},
+        "edges": 284,
+        "edges_to_gates": 138,
+        "edges_to_basic_events": 146,
+        "max_fan_in": 4,
+        "depth": 30,
+        "shared_gates": 14,
+        "shared_basic_events": 14,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 116,
+        "gates": 121,
+        "basic_events_named_as_inputs": 116,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.7244744826397203528646556250892020855774e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.7244744826397203528646556250892020855774e-2",
+              "seconds": 0.566,
+              "max_rss_mib": 15.2,
+              "bdd_nodes": 6507
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.017244744826397207",
+              "seconds": 31.817,
+              "max_rss_mib": 21.3
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.017244744826397207",
+              "seconds": 0.257,
+              "max_rss_mib": 13.9
+            }
+          },
+          "methods_agree_to": 2.0129920614629053e-16,
+          "previous": [
+            {
+              "value": "1.72447E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 2.5994236304912516e-06
+            },
+            {
+              "value": "0.01724474483",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 2.0892141389291551e-10
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 5197647,
+          "value": "5197647",
+          "order_distribution": [
+            1,
+            77,
+            210,
+            3973,
+            21302,
+            109458,
+            473266,
+            1138544,
+            1554904,
+            1205592,
+            522640,
+            147200,
+            20480
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "5197647",
+              "seconds": 18.009,
+              "max_rss_mib": 27.1
+            }
+          },
+          "previous": [
+            {
+              "value": "5,197,647",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "isp9603",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/isp9603.xml",
+          "sha256": "e949eb707fad7e9a28766125f6b92222b262e8cedb6fea89c3a225afd7799e2a",
+          "bytes": 17385
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/isp9603.safetensors",
+          "sha256": "cd0b41993b8337ab6b6114de7b3b86a67af021c303d35208622bc6df504628b4",
+          "bytes": 4400
+        }
+      },
+      "top": {
+        "fault_tree": "isp9603",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 91,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 95,
+        "gates_by_type": {
+          "and": 37,
+          "or": 58,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 95,
+        "atleast_k_of_n": {},
+        "edges": 242,
+        "edges_to_gates": 118,
+        "edges_to_basic_events": 124,
+        "max_fan_in": 6,
+        "depth": 14,
+        "shared_gates": 21,
+        "shared_basic_events": 23,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 91,
+        "gates": 94,
+        "basic_events_named_as_inputs": 91,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "3.2332643869598587302408973657612554091389e-3",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "3.2332643869598587302408973657612554091389e-3",
+              "seconds": 0.272,
+              "max_rss_mib": 16.0,
+              "bdd_nodes": 5523
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.0032332643869598591",
+              "seconds": 0.265,
+              "max_rss_mib": 22.3
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.0032332643869598578",
+              "seconds": 0.283,
+              "max_rss_mib": 13.6
+            }
+          },
+          "methods_agree_to": 2.877095053276601e-16,
+          "previous": [
+            {
+              "value": "3.23326E-03",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.3568206412143016e-06
+            },
+            {
+              "value": "0.003233264387",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.2415090433370424e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 3434,
+          "value": "3434",
+          "order_distribution": [
+            0,
+            22,
+            1320,
+            1074,
+            720,
+            200,
+            82,
+            16
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "3434",
+              "seconds": 0.215,
+              "max_rss_mib": 28.1
+            }
+          },
+          "previous": [
+            {
+              "value": "3,434",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "isp9604",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/isp9604.xml",
+          "sha256": "123f353972b0503c28f88da1f2665762e9a256c0981fb389952cc1e397a16cc6",
+          "bytes": 32575
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/isp9604.safetensors",
+          "sha256": "4791b2a4c7f68b31e28a739e5fe82feb9a1f1e022211f5bef2443ac854135ab5",
+          "bytes": 7748
+        }
+      },
+      "top": {
+        "fault_tree": "isp9604",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 215,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 132,
+        "gates_by_type": {
+          "and": 38,
+          "or": 94,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 132,
+        "atleast_k_of_n": {},
+        "edges": 392,
+        "edges_to_gates": 166,
+        "edges_to_basic_events": 226,
+        "max_fan_in": 6,
+        "depth": 16,
+        "shared_gates": 29,
+        "shared_basic_events": 11,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 215,
+        "gates": 132,
+        "basic_events_named_as_inputs": 215,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.4275074759287933427009684868962852368736e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.4275074759287933427009684868962852368736e-1",
+              "seconds": 0.451,
+              "max_rss_mib": 15.7,
+              "bdd_nodes": 5868
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.14275074759287937",
+              "seconds": 3.713,
+              "max_rss_mib": 23.3
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.14275074759287937",
+              "seconds": 0.247,
+              "max_rss_mib": 13.6
+            }
+          },
+          "methods_agree_to": 2.502957340245316e-16,
+          "previous": [
+            {
+              "value": "1.42751E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.7681667166156433e-06
+            },
+            {
+              "value": "0.1427507476",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 4.988181042813917e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 746574,
+          "value": "746574",
+          "order_distribution": [
+            8,
+            601,
+            46623,
+            181813,
+            262610,
+            169735,
+            66232,
+            16408,
+            2384,
+            160
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "746574",
+              "seconds": 2.305,
+              "max_rss_mib": 29.0
+            }
+          },
+          "previous": [
+            {
+              "value": "746,574",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "isp9605",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/isp9605.xml",
+          "sha256": "866144560ef58bebb514ee6eeff5612777a44b6344d432b466f50910ded3075f",
+          "bytes": 6625
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/isp9605.safetensors",
+          "sha256": "73fa26fc5d8ccd428b7a977187e3435cf49ae0a3a4779c0f94297d1bc1cfdf22",
+          "bytes": 1968
+        }
+      },
+      "top": {
+        "fault_tree": "isp9605",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 32,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 40,
+        "gates_by_type": {
+          "and": 8,
+          "or": 26,
+          "atleast": 6,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 40,
+        "atleast_k_of_n": {
+          "2/3": 5,
+          "3/5": 1
+        },
+        "edges": 88,
+        "edges_to_gates": 50,
+        "edges_to_basic_events": 38,
+        "max_fan_in": 5,
+        "depth": 9,
+        "shared_gates": 5,
+        "shared_basic_events": 3,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 32,
+        "gates": 40,
+        "basic_events_named_as_inputs": 32,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "1.3717088054554769767132661258919402007181e-5",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "1.3717088054554769767132661258919402007181e-5",
+              "seconds": 0.424,
+              "max_rss_mib": 16.3,
+              "bdd_nodes": 8641
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "1.3717088054554766e-05",
+              "seconds": 0.237,
+              "max_rss_mib": 23.3
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "1.3717088054554766e-05",
+              "seconds": 0.231,
+              "max_rss_mib": 14.0
+            }
+          },
+          "methods_agree_to": 2.7463063926370585e-16,
+          "previous": [
+            {
+              "value": "1.37171E-05",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 8.708441020954424e-07
+            },
+            {
+              "value": "1.37171e-05",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 8.708441020954424e-07
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 5630,
+          "value": "5630",
+          "order_distribution": [
+            0,
+            0,
+            13,
+            88,
+            462,
+            27,
+            5040
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "5630",
+              "seconds": 0.262,
+              "max_rss_mib": 29.1
+            }
+          },
+          "previous": [
+            {
+              "value": "5,630",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "isp9606",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/isp9606.xml",
+          "sha256": "3e9651f6a77be5a8865af12cde54c0143df628b05a07f2ffa8d213deb525c1c7",
+          "bytes": 12409
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/isp9606.safetensors",
+          "sha256": "2914d0862a2cee2e7e588e510f1392886458d7caeaa8259a00ad1b7c0757e3c4",
+          "bytes": 3068
+        }
+      },
+      "top": {
+        "fault_tree": "isp9606",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 89,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 41,
+        "gates_by_type": {
+          "and": 14,
+          "or": 27,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 41,
+        "atleast_k_of_n": {},
+        "edges": 143,
+        "edges_to_gates": 40,
+        "edges_to_basic_events": 103,
+        "max_fan_in": 6,
+        "depth": 8,
+        "shared_gates": 0,
+        "shared_basic_events": 14,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 89,
+        "gates": 39,
+        "basic_events_named_as_inputs": 89,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "5.4317355360333627139488052167362377625914e-2",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "5.4317355360333627139488052167362377625914e-2",
+              "seconds": 0.342,
+              "max_rss_mib": 13.3,
+              "bdd_nodes": 718
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.054317355360333629",
+              "seconds": 0.274,
+              "max_rss_mib": 24.3
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.054317355360333629",
+              "seconds": 0.215,
+              "max_rss_mib": 14.0
+            }
+          },
+          "methods_agree_to": 3.425262396319308e-17,
+          "previous": [
+            {
+              "value": "5.43174E-02",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 8.218306299474137e-07
+            },
+            {
+              "value": "0.05431735536",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 6.1421830513436646e-12
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 1776,
+          "value": "1776",
+          "order_distribution": [
+            4,
+            163,
+            936,
+            672,
+            1
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "1776",
+              "seconds": 0.249,
+              "max_rss_mib": 29.1
+            }
+          },
+          "previous": [
+            {
+              "value": "1,776",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "isp9607",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/isp9607.xml",
+          "sha256": "9199304065d39f4bf4291940a496e90225f2fabb000b5fbd967f9cd49bf93222",
+          "bytes": 12880
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/isp9607.safetensors",
+          "sha256": "09cfc46d8c78c4750837bff450b98ff303e9d5788f686fa37546ca59ba4d4ba9",
+          "bytes": 3320
+        }
+      },
+      "top": {
+        "fault_tree": "isp9607",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 74,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 65,
+        "gates_by_type": {
+          "and": 23,
+          "or": 42,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 65,
+        "atleast_k_of_n": {},
+        "edges": 169,
+        "edges_to_gates": 83,
+        "edges_to_basic_events": 86,
+        "max_fan_in": 5,
+        "depth": 18,
+        "shared_gates": 13,
+        "shared_basic_events": 9,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 74,
+        "gates": 62,
+        "basic_events_named_as_inputs": 74,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "9.4951018537309634531202378707774182346475e-7",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "9.4951018537309634531202378707774182346475e-7",
+              "seconds": 0.311,
+              "max_rss_mib": 14.1,
+              "bdd_nodes": 1307
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "9.4951018537309659e-07",
+              "seconds": 1.413,
+              "max_rss_mib": 24.3
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "9.4951018537309659e-07",
+              "seconds": 0.253,
+              "max_rss_mib": 12.9
+            }
+          },
+          "methods_agree_to": 2.5769915897929586e-16,
+          "previous": [
+            {
+              "value": "9.49510E-07",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 1.9523023470514152e-07
+            },
+            {
+              "value": "9.4951e-07",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 1.9523023470514152e-07
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 150436,
+          "value": "150436",
+          "order_distribution": [
+            0,
+            0,
+            0,
+            100,
+            24,
+            744,
+            5232,
+            19992,
+            33336,
+            36288,
+            18816,
+            3096,
+            7800,
+            13704,
+            9960,
+            1344
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "150436",
+              "seconds": 0.971,
+              "max_rss_mib": 29.0
+            }
+          },
+          "previous": [
+            {
+              "value": "150,436",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "jbd9601",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/jbd9601.xml",
+          "sha256": "786d272039be270bd612e3b9602f157c77ed78123d0ab8d1d31a20243441dc56",
+          "bytes": 83923
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/jbd9601.safetensors",
+          "sha256": "22c3fd1abe011fdea0403b9c86e0c5d1bbd7bf600843ea1d93beac61b4fc8fa7",
+          "bytes": 18969
+        }
+      },
+      "top": {
+        "fault_tree": "jbd9601",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 533,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 315,
+        "gates_by_type": {
+          "and": 71,
+          "or": 244,
+          "atleast": 0,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 0
+        },
+        "named_gates": 315,
+        "atleast_k_of_n": {},
+        "edges": 1094,
+        "edges_to_gates": 395,
+        "edges_to_basic_events": 699,
+        "max_fan_in": 13,
+        "depth": 17,
+        "shared_gates": 42,
+        "shared_basic_events": 86,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 533,
+        "gates": 309,
+        "basic_events_named_as_inputs": 533,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "7.5509061505650942364173092966072200850401e-1",
+          "kind": "exact",
+          "method": "reference-bdd",
+          "runs": {
+            "reference-bdd": {
+              "status": "ok",
+              "value": "7.5509061505650942364173092966072200850401e-1",
+              "seconds": 3.211,
+              "max_rss_mib": 179.8,
+              "bdd_nodes": 276898
+            },
+            "scram-bdd": {
+              "status": "ok",
+              "value": "0.75509061505650932",
+              "seconds": 11.099,
+              "max_rss_mib": 215.8
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "ok",
+              "value": "0.75509061505650932",
+              "seconds": 2.143,
+              "max_rss_mib": 116.8
+            }
+          },
+          "methods_agree_to": 1.3725734218257287e-16,
+          "previous": [
+            {
+              "value": "7.55091E-01",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 5.097977420200751e-07
+            },
+            {
+              "value": "0.7550906151",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": 5.7596499666486156e-11
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": 14007,
+          "value": "14007",
+          "order_distribution": [
+            111,
+            3929,
+            1023,
+            2938,
+            4098,
+            1820,
+            88
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets",
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "ok",
+              "value": "14007",
+              "seconds": 9.075,
+              "max_rss_mib": 114.4
+            }
+          },
+          "previous": [
+            {
+              "value": "150,436",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": 9.740058542157493
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "nus9601",
+      "files": {
+        "openpsa_xml": {
+          "path": "openpsa.xml/nus9601.xml",
+          "sha256": "7dd1b137b93acd03df1122849dace475636b6e20aaf2fa025f0f19f27880dd4b",
+          "bytes": 318129
+        },
+        "nombrilo_circuit": {
+          "path": "nombrilo.circuit/nus9601.safetensors",
+          "sha256": "9f2baa48dd0aa1f07b7cca8939d5aaa3d613536591ae9b7728a93235ba7e5919",
+          "bytes": 72132
+        }
+      },
+      "top": {
+        "fault_tree": "nus9601",
+        "gate": "r1",
+        "roots": [
+          "r1"
+        ]
+      },
+      "structure": {
+        "fault_trees": 1,
+        "basic_events": 1567,
+        "house_events": 0,
+        "parameters": 0,
+        "gates": 1622,
+        "gates_by_type": {
+          "and": 392,
+          "or": 1076,
+          "atleast": 47,
+          "xor": 0,
+          "not": 0,
+          "nand": 0,
+          "nor": 0,
+          "xnor": 0,
+          "null": 107
+        },
+        "named_gates": 1622,
+        "atleast_k_of_n": {
+          "2/3": 43,
+          "2/6": 1,
+          "3/5": 3
+        },
+        "edges": 4735,
+        "edges_to_gates": 2467,
+        "edges_to_basic_events": 2268,
+        "max_fan_in": 6,
+        "depth": 69,
+        "shared_gates": 234,
+        "shared_basic_events": 266,
+        "gates_unreachable_from_top": 0,
+        "basic_events_unreachable_from_top": 0,
+        "coherent": true,
+        "basic_event_probability": {
+          "min": "0.01",
+          "max": "0.01",
+          "zero": 0,
+          "one": 0,
+          "below_2^-32": 0
+        }
+      },
+      "circuit": {
+        "format": "nombrilo.circuit",
+        "version": "1",
+        "inputs": 1567,
+        "gates": 1443,
+        "basic_events_named_as_inputs": 1567,
+        "input_probabilities_match_xml": true
+      },
+      "reference": {
+        "probability": {
+          "value": "9.94453321e-06",
+          "kind": "published",
+          "method": null,
+          "source": "Kirill Shumilov, computed with GANAK (https://github.com/meelgroup/ganak)",
+          "runs": {
+            "reference-bdd": {
+              "status": "timeout",
+              "seconds": 90.921,
+              "max_rss_mib": 3658.0
+            },
+            "scram-bdd": {
+              "status": "timeout",
+              "seconds": 90.545,
+              "max_rss_mib": 2402.0
+            },
+            "scram-bdd-limit-order-0": {
+              "status": "timeout",
+              "seconds": 90.62,
+              "max_rss_mib": 3799.1
+            }
+          },
+          "methods_agree_to": null,
+          "previous": [
+            {
+              "value": "unknown",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": null
+            },
+            {
+              "value": "9.94453321e-06",
+              "source": "fuzzybits benchmarks/datasets/v1/manifest.json (fuzzybit-org/fuzzybits@a381ce20)",
+              "relative_difference": null
+            }
+          ]
+        },
+        "minimal_cut_sets": {
+          "count": null,
+          "value": null,
+          "order_distribution": null,
+          "kind": "none",
+          "method": null,
+          "runs": {
+            "scram-bdd-cut-sets": {
+              "status": "timeout",
+              "seconds": 90.306,
+              "max_rss_mib": 1989.9
+            }
+          },
+          "previous": [
+            {
+              "value": "unknown",
+              "source": "README.md of this repository at 360c265, before this manifest",
+              "relative_difference": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

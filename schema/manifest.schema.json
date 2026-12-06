@@ -1,0 +1,627 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fuzzybit-org/aralia-fault-tree-dataset/schema/manifest.schema.json",
+  "title": "Aralia fault tree dataset manifest",
+  "description": "manifest.json: the dataset's files, the structure of each model, and its reference values. tools/describe.py computes files, top, structure and circuit; reference is written from the runs that methods describes.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "dataset",
+    "dataset_version",
+    "description",
+    "versioning",
+    "formats",
+    "methods",
+    "models"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Version of this schema."
+    },
+    "dataset": {
+      "const": "aralia-fault-tree-dataset"
+    },
+    "dataset_version": {
+      "const": "1",
+      "description": "Version of the dataset's contents. Model files never change; any change to them or to a reference value is a new version."
+    },
+    "description": {
+      "type": "string"
+    },
+    "versioning": {
+      "type": "string"
+    },
+    "formats": {
+      "type": "object",
+      "description": "One entry per file format, keyed by the folder that holds it.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "specification": {
+            "type": "string",
+            "description": "A path in this repository or a URL."
+          }
+        }
+      }
+    },
+    "methods": {
+      "type": "object",
+      "description": "How every reference value was computed, keyed by the method id that reference entries name.",
+      "additionalProperties": {
+        "$ref": "#/$defs/method"
+      }
+    },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/model"
+      }
+    }
+  },
+  "$defs": {
+    "decimal": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$",
+      "description": "A non-negative decimal number, written as a string so that no digit is lost."
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "method": {
+      "type": "object",
+      "required": [
+        "description",
+        "tool",
+        "command",
+        "arithmetic",
+        "limits"
+      ],
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string",
+          "description": "The program and the source revision it was built from, with any change to it."
+        },
+        "command": {
+          "type": "string"
+        },
+        "arithmetic": {
+          "type": "string"
+        },
+        "limits": {
+          "type": "object",
+          "required": [
+            "timeout_s",
+            "parallel",
+            "memory_gib"
+          ],
+          "properties": {
+            "timeout_s": {
+              "type": "number"
+            },
+            "parallel": {
+              "type": "integer"
+            },
+            "memory_gib": {
+              "type": "number",
+              "description": "Address-space limit of each process (RLIMIT_AS)."
+            },
+            "output_gib": {
+              "type": "number",
+              "description": "Size limit of each output file (RLIMIT_FSIZE)."
+            }
+          }
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "timeout",
+        "memory-limit",
+        "output-limit",
+        "crash",
+        "error"
+      ],
+      "description": "Outcome of one run under the method's limits. crash: the process died on a signal."
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/decimal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seconds": {
+          "type": "number",
+          "description": "Wall time of the run."
+        },
+        "max_rss_mib": {
+          "type": "number"
+        },
+        "bdd_nodes": {
+          "type": "integer"
+        }
+      }
+    },
+    "previous": {
+      "type": "object",
+      "required": [
+        "value",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "As it was published."
+        },
+        "source": {
+          "type": "string"
+        },
+        "relative_difference": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "|previous - value| / value, against this entry's reference value; null when there is none."
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "id",
+        "files",
+        "top",
+        "structure",
+        "circuit",
+        "reference"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+$"
+        },
+        "files": {
+          "type": "object",
+          "required": [
+            "openpsa_xml"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "openpsa_xml": {
+              "$ref": "#/$defs/file"
+            },
+            "nombrilo_circuit": {
+              "$ref": "#/$defs/file"
+            }
+          }
+        },
+        "top": {
+          "type": "object",
+          "required": [
+            "fault_tree",
+            "gate",
+            "roots"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "fault_tree": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gate": {
+              "type": "string",
+              "description": "The first define-gate: the fault tree's top event."
+            },
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Gates that no other gate refers to."
+            }
+          }
+        },
+        "structure": {
+          "$ref": "#/$defs/structure"
+        },
+        "circuit": {
+          "type": "object",
+          "required": [
+            "format",
+            "version",
+            "inputs",
+            "gates",
+            "basic_events_named_as_inputs",
+            "input_probabilities_match_xml"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "const": "nombrilo.circuit"
+            },
+            "version": {
+              "type": "string"
+            },
+            "inputs": {
+              "type": "integer",
+              "description": "base_count: the circuit's inputs."
+            },
+            "gates": {
+              "type": "integer"
+            },
+            "basic_events_named_as_inputs": {
+              "type": "integer",
+              "description": "XML basic events whose name the circuit attaches to one of its inputs."
+            },
+            "input_probabilities_match_xml": {
+              "type": "boolean",
+              "description": "Every such input's weight equals the XML probability read as a binary64 double."
+            }
+          }
+        },
+        "reference": {
+          "type": "object",
+          "required": [
+            "probability",
+            "minimal_cut_sets"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "probability": {
+              "type": "object",
+              "required": [
+                "value",
+                "kind",
+                "method",
+                "runs"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "P(top event): the method's value; null when no method finished."
+                },
+                "kind": {
+                  "enum": [
+                    "exact",
+                    "floating-point",
+                    "published",
+                    "none"
+                  ],
+                  "description": "exact: rational arithmetic, rounded to the digits given; floating-point: a binary64 computation; published: not computed here, taken from source (marked * in the README)."
+                },
+                "method": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The method id in methods; null for a published value."
+                },
+                "runs": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/$defs/run"
+                  }
+                },
+                "methods_agree_to": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Relative difference between the methods that finished."
+                },
+                "previous": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/previous"
+                  }
+                },
+                "source": {
+                  "type": "string",
+                  "description": "Where a published value comes from."
+                }
+              }
+            },
+            "minimal_cut_sets": {
+              "type": "object",
+              "required": [
+                "count",
+                "value",
+                "kind",
+                "method",
+                "runs"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The number of minimal cut sets; null when only an approximate published value is known."
+                },
+                "order_distribution": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Entry i is the number of cut sets of order i + 1 (with i + 1 basic events)."
+                },
+                "kind": {
+                  "enum": [
+                    "minimal-cut-sets",
+                    "minimal-cut-sets-without-negations",
+                    "published",
+                    "none"
+                  ],
+                  "description": "minimal-cut-sets-without-negations: for a model with not or xor, SCRAM's minimal cut sets with negated basic events removed, not prime implicants; published: not computed here, taken from source (marked * in the README)."
+                },
+                "method": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "runs": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/$defs/run"
+                  }
+                },
+                "previous": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/previous"
+                  }
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The count as it is reported: the integer, or a published approximation such as 8.20E+10."
+                },
+                "source": {
+                  "type": "string",
+                  "description": "Where a published value comes from."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fault_trees",
+        "basic_events",
+        "house_events",
+        "parameters",
+        "gates",
+        "gates_by_type",
+        "named_gates",
+        "atleast_k_of_n",
+        "edges",
+        "edges_to_gates",
+        "edges_to_basic_events",
+        "max_fan_in",
+        "depth",
+        "shared_gates",
+        "shared_basic_events",
+        "gates_unreachable_from_top",
+        "basic_events_unreachable_from_top",
+        "coherent",
+        "basic_event_probability"
+      ],
+      "properties": {
+        "fault_trees": {
+          "type": "integer"
+        },
+        "basic_events": {
+          "type": "integer"
+        },
+        "house_events": {
+          "type": "integer"
+        },
+        "parameters": {
+          "type": "integer"
+        },
+        "gates": {
+          "type": "integer",
+          "description": "Gate nodes: every formula element of every define-gate, nested ones included."
+        },
+        "gates_by_type": {
+          "type": "object",
+          "description": "Gate nodes by type. <not><and/></not> is one not and one and. null: a gate with exactly one child, other than not, or a define-gate whose formula is a single reference; it passes its child through. xnor counts iff formulas.",
+          "additionalProperties": false,
+          "required": [
+            "and",
+            "or",
+            "atleast",
+            "xor",
+            "not",
+            "nand",
+            "nor",
+            "xnor",
+            "null"
+          ],
+          "properties": {
+            "and": {
+              "type": "integer"
+            },
+            "or": {
+              "type": "integer"
+            },
+            "atleast": {
+              "type": "integer"
+            },
+            "xor": {
+              "type": "integer"
+            },
+            "not": {
+              "type": "integer"
+            },
+            "nand": {
+              "type": "integer"
+            },
+            "nor": {
+              "type": "integer"
+            },
+            "xnor": {
+              "type": "integer"
+            },
+            "null": {
+              "type": "integer"
+            }
+          }
+        },
+        "named_gates": {
+          "type": "integer",
+          "description": "define-gate elements."
+        },
+        "atleast_k_of_n": {
+          "type": "object",
+          "description": "Number of atleast gates per k/n.",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "edges": {
+          "type": "integer",
+          "description": "Child links of all gate nodes."
+        },
+        "edges_to_gates": {
+          "type": "integer"
+        },
+        "edges_to_basic_events": {
+          "type": "integer"
+        },
+        "max_fan_in": {
+          "type": "integer",
+          "description": "Largest number of children of a gate node."
+        },
+        "depth": {
+          "type": "integer",
+          "description": "Gate nodes on the longest path from the top gate to a basic event."
+        },
+        "shared_gates": {
+          "type": "integer",
+          "description": "Gates with more than one parent gate."
+        },
+        "shared_basic_events": {
+          "type": "integer",
+          "description": "Basic events with more than one parent gate."
+        },
+        "gates_unreachable_from_top": {
+          "type": "integer"
+        },
+        "basic_events_unreachable_from_top": {
+          "type": "integer"
+        },
+        "coherent": {
+          "type": "boolean",
+          "description": "No not, xor, nand, nor or xnor gate."
+        },
+        "basic_event_probability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max",
+            "zero",
+            "one",
+            "below_2^-32"
+          ],
+          "properties": {
+            "min": {
+              "$ref": "#/$defs/decimal"
+            },
+            "max": {
+              "$ref": "#/$defs/decimal"
+            },
+            "zero": {
+              "type": "integer"
+            },
+            "one": {
+              "type": "integer"
+            },
+            "below_2^-32": {
+              "type": "integer",
+              "description": "Basic events with 0 < p < 2^-32."
+            }
+          }
+        }
+      }
+    }
+  }
+}
