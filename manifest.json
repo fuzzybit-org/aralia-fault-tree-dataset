@@ -111,6 +111,20 @@
         "output_gib": 16
       },
       "date": "2026-12-06"
+    },
+    "scram-bdd-cut-sets-24h": {
+      "description": "scram-bdd-cut-sets again, on the two models left without a count, in a build compiled for the host CPU (-march=native) whose cut-set counters are 64-bit.",
+      "tool": "scram-cli of fuzzybit-org/fuzzybits@a381ce20990d28a6c0bc78293a80d435208b8bf7, built with OPTIMIZE_FOR_NATIVE=ON, with two changes: the report prints numbers with %.17g instead of %g (src/xml_stream.h), and ProductContainer counts in std::size_t instead of int (src/fault_tree_analysis.h, the reporter), so totals and per-order counts above 2^31 - 1 do not wrap (fuzzybits#324)",
+      "command": "scram-cli --bdd --limit-order N_BASIC_EVENTS --no-indent -o REPORT MODEL.xml",
+      "arithmetic": "integer counts",
+      "limits": {
+        "timeout_s": 86400,
+        "parallel": 2,
+        "memory_gib": 30,
+        "output_gib": 1
+      },
+      "date": "2026-12-06",
+      "notes": "The 1 GiB report limit stops each run while it lists cut sets, after the counts are written. das9701's report path is 49 characters, outside the lengths that crash it on this build (fuzzybits#323)."
     }
   },
   "models": [
@@ -2039,12 +2053,34 @@
           ]
         },
         "minimal_cut_sets": {
-          "count": null,
-          "value": "8.20E+10",
-          "order_distribution": null,
-          "kind": "published",
-          "method": null,
-          "source": "README.md of this repository at 360c265, before this manifest",
+          "count": 82000000000,
+          "value": "82000000000",
+          "order_distribution": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            10077696,
+            312408576,
+            2076005376,
+            6861791232,
+            13938573312,
+            19050577920,
+            18300764160,
+            12580945920,
+            6182535168,
+            2127167488,
+            487849984,
+            67108864,
+            4194304
+          ],
+          "kind": "minimal-cut-sets",
+          "method": "scram-bdd-cut-sets-24h",
           "runs": {
             "scram-bdd-cut-sets": {
               "status": "timeout",
@@ -2055,13 +2091,19 @@
               "status": "timeout",
               "seconds": 3600.044,
               "max_rss_mib": 15.6
+            },
+            "scram-bdd-cut-sets-24h": {
+              "status": "output-limit",
+              "value": "82000000000",
+              "seconds": 5991.435,
+              "max_rss_mib": 14.9
             }
           },
           "previous": [
             {
               "value": "8.20E+10",
               "source": "README.md of this repository at 360c265, before this manifest",
-              "relative_difference": null
+              "relative_difference": 0.0
             }
           ]
         }
@@ -2327,10 +2369,20 @@
         "minimal_cut_sets": {
           "count": 26299506,
           "value": "26299506",
-          "order_distribution": null,
-          "kind": "published",
-          "method": null,
-          "source": "README.md of this repository at 360c265, before this manifest",
+          "order_distribution": [
+            6,
+            163,
+            5497,
+            170518,
+            985095,
+            9178704,
+            14713603,
+            1196996,
+            48012,
+            912
+          ],
+          "kind": "minimal-cut-sets-without-negations",
+          "method": "scram-bdd-cut-sets-24h",
           "runs": {
             "scram-bdd-cut-sets": {
               "status": "crash",
@@ -2347,13 +2399,19 @@
               "value": "26299506",
               "seconds": 2736.669,
               "max_rss_mib": 13113.2
+            },
+            "scram-bdd-cut-sets-24h": {
+              "status": "output-limit",
+              "value": "26299506",
+              "seconds": 1614.884,
+              "max_rss_mib": 6378.8
             }
           },
           "previous": [
             {
               "value": "26,299,506",
               "source": "README.md of this repository at 360c265, before this manifest",
-              "relative_difference": null
+              "relative_difference": 0.0
             }
           ]
         }

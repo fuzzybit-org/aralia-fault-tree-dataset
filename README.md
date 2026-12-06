@@ -41,9 +41,9 @@ value.
 | 11 | das9206 | 121 | 112 | 21 | 91 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 19,518 | 2.29687E-01 |
 | 12 | das9207 | 276 | 324 | 59 | 216 | 0 | 0 | 0 | 0 | 0 | 0 | 49 | 18 | 25,988 | 3.46696E-01 |
 | 13 | das9208 | 103 | 145 | 33 | 112 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 17 | 8,060 | 1.30179E-02 |
-| 14 | das9209 | 109 | 73 | 18 | 55 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 8.20E+10* | 1.05800E-13 |
+| 14 | das9209 | 109 | 73 | 18 | 55 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 82,000,000,000 | 1.05800E-13 |
 | 15 | das9601 | 122 | 288 | 60 | 166 | 36 | 12 | 14 | 0 | 0 | 0 | 0 | 20 | 4,259 | 4.23440E-03 |
-| 16 | das9701 | 267 | 3,218 | 1,738 | 488 | 0 | 0 | 992 | 0 | 0 | 0 | 0 | 50 | 26,299,506* | 7.44694E-02 |
+| 16 | das9701 | 267 | 3,218 | 1,738 | 488 | 0 | 0 | 992 | 0 | 0 | 0 | 0 | 50 | 26,299,506 | 7.44694E-02 |
 | 17 | edf9201 | 183 | 132 | 12 | 119 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 12 | 579,720 | 3.24591E-01 |
 | 18 | edf9202 | 458 | 435 | 45 | 388 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 95 | 130,112 | 7.81302E-01 |
 | 19 | edf9203 | 362 | 475 | 117 | 358 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 20,807,446 | 5.99589E-01 |
@@ -88,16 +88,13 @@ the table rounds it to 6.
 **Minimal cut sets.** `reference.minimal_cut_sets`: the count and the number of cut sets of each order, from
 SCRAM's BDD with no truncation (`--limit-order` set to the number of basic events). For cea9601, das9601 and
 das9701, which have not or xor gates, these are SCRAM's minimal cut sets with negated basic events removed, not
-prime implicants. SCRAM keeps the total in a 32-bit integer, which wraps for edf9206, so the count is the sum of
-the per-order counts.
-
-- das9209* and das9701*: no run finished in 60 minutes, so the values are the earlier README's. das9701's
-  26,299,506 is its number of cut sets of order 20 or less (scram-cli's default `--limit-order`), which a run here
-  reproduces; its full count is not known.
-- nus9601 has no count.
+prime implicants. SCRAM keeps its counts in 32-bit integers, which wrap above 2^31 - 1: edf9206's count is the sum
+of its per-order counts, and das9209 (82,000,000,000) and das9701 were counted by a build with 64-bit counters.
+nus9601 has no count.
 
 **Methods.** `manifest.json` `methods` gives each method's tool, revision, command and limits: 90 s per model, 24
-models at a time, 16 GiB of memory each; models left without a value then got 60 minutes and 100 GiB each.
+models at a time, 16 GiB of memory each; models left without a value then got 60 minutes and 100 GiB each, and the
+last two cut set counts 24 hours and 30 GiB each.
 
 **Corrections.** Each value's `previous` entries hold the values published before this manifest, with their
 relative difference. Four earlier values were wrong:
