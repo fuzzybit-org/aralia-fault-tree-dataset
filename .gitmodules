@@ -1,3 +1,0 @@
-[submodule "mef-schema"]
-	path = mef-schema
-	url = https://github.com/openpra-org/mef-schema.git
